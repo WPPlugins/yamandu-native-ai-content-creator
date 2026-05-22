@@ -664,7 +664,7 @@
     e.preventDefault();
 
     var $btn = $(this);
-    var attachmentId = getAttachmentIdFromContext($btn);
+    var attachmentId = $btn.closest(".yamandu-text-generator").length ? 0 : getAttachmentIdFromContext($btn);
     var prompt = imagePromptValue($btn);
 
     if (!prompt) {
@@ -893,6 +893,13 @@
       .append(" ")
       .append($("<button/>", { type: "button", class: "button yamandu-copy-text", text: t("textCopyLabel", "Copy text") }))
       .appendTo($result);
+    var $imageBox = $("<div/>", { class: "yamandu-image-generator yamandu-image-generator-post" });
+    $("<hr/>").appendTo($wrap);
+    $("<label/>", { text: t("imagePromptLabel", "Image prompt") }).appendTo($imageBox);
+    $("<textarea/>", { class: "widefat yamandu-image-prompt", rows: 3, placeholder: t("imagePromptPlaceholder", "Describe the image you want to create.") }).appendTo($imageBox);
+    $("<p/>").append($("<button/>", { type: "button", class: "button button-primary yamandu-generate-image", text: t("imageGenerateLabel", "Generate image with AI") })).appendTo($imageBox);
+    $("<div/>", { class: "yamandu-image-result", "aria-live": "polite" }).appendTo($imageBox);
+    $imageBox.appendTo($wrap);
     return $wrap;
   }
 
@@ -966,6 +973,20 @@
       }
       $tmp.remove();
     }
+  });
+
+
+
+  $(document).on("click", ".yamandu-review-notice .notice-dismiss, .yamandu-review-dismiss", function () {
+    $.ajax({
+      url: cfg.ajaxUrl,
+      type: "POST",
+      dataType: "json",
+      data: {
+        action: "yamandu_dismiss_review_notice",
+        nonce: cfg.reviewDismissNonce || ""
+      }
+    });
   });
 
   $(document).on("click", "#yamandu-validate-key", function (e) {

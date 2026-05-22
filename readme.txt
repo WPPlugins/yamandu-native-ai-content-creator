@@ -2,9 +2,9 @@
 Contributors: redepiabanha
 Tags: ai content, image generator, alt text, seo, accessibility
 Requires at least: 5.8
-Tested up to: 6.9.4
+Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.0.1
+Stable tag: 1.0.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -152,6 +152,12 @@ No. Yamandu focuses on AI-assisted content creation, image generation, image tit
 By default, uninstall preserves plugin data. Administrators can enable data removal on uninstall in the plugin settings.
 
 == Changelog ==
+
+= 1.0.2 =
+* Certified compatibility with WordPress 7.0.
+* Saved AI-generated images as WebP files in the Media Library.
+* Improved Classic Editor and Gutenberg reliability for text generation, image prompt generation, and long-running AI requests.
+* Added a friendly request for feedback after real plugin use.
 
 = 1.0.1 =
 * Removed the legacy external visual-analysis API requirement from image metadata generation.

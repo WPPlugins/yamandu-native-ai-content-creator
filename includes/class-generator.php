@@ -730,7 +730,7 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
                     'Content-Type'   => 'application/json; charset=utf-8',
                     'Accept'         => 'application/json',
                     'x-goog-api-key' => $api_key,
-                    'User-Agent'     => 'YAMANDU/' . ( defined( 'YAMANDU_VERSION' ) ? YAMANDU_VERSION : '1.0.1' ) . ' (WordPress)',
+                    'User-Agent'     => 'YAMANDU/' . ( defined( 'YAMANDU_VERSION' ) ? YAMANDU_VERSION : '1.0.2' ) . ' (WordPress)',
                 ),
                 'body'        => wp_json_encode( $body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ),
             );
@@ -1255,8 +1255,12 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
         }
 
         private function normalize_post_text_output( $text ) {
-            $text = trim( preg_replace( "/[ \t]+/u", ' ', (string) $text ) );
-            $text = preg_replace( "/\n{3,}/u", "\n\n", $text );
+            $text = trim( (string) $text );
+            $text = preg_replace( '~```(?:html|markdown|text)?~i', '', $text );
+            $text = str_replace( '```', '', (string) $text );
+            $text = preg_replace( "/[ \t]+/u", ' ', (string) $text );
+            $text = preg_replace( "/\n{3,}/u", "\n\n", (string) $text );
+            $text = preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', (string) $text );
             return trim( (string) $text );
         }
 
@@ -1346,18 +1350,17 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
                 return new WP_Error( 'yamandu_invalid_generated_image', __( 'The generated image data is invalid.', 'yamandu-native-ai-content-creator' ) );
             }
 
-            $extension = $this->generated_image_extension( $mime );
-            $filename  = sanitize_file_name( 'yamandu-generated-' . gmdate( 'Ymd-His' ) . '-' . wp_generate_password( 6, false, false ) . '.' . $extension );
-            $upload    = wp_upload_bits( $filename, null, $binary );
-
-            if ( ! empty( $upload['error'] ) ) {
-                return new WP_Error( 'yamandu_generated_image_upload_failed', (string) $upload['error'] );
+            $webp = $this->save_generated_image_as_webp( $binary, $mime );
+            if ( is_wp_error( $webp ) ) {
+                return $webp;
             }
 
-            $file = isset( $upload['file'] ) ? (string) $upload['file'] : '';
-            $url  = isset( $upload['url'] ) ? (string) $upload['url'] : '';
+            $file     = isset( $webp['file'] ) ? (string) $webp['file'] : '';
+            $url      = isset( $webp['url'] ) ? (string) $webp['url'] : '';
+            $filename = isset( $webp['filename'] ) ? (string) $webp['filename'] : '';
+            $mime     = 'image/webp';
 
-            if ( $file === '' || $url === '' ) {
+            if ( $file === '' || $url === '' || $filename === '' ) {
                 return new WP_Error( 'yamandu_generated_image_upload_failed', __( 'Could not save the generated image.', 'yamandu-native-ai-content-creator' ) );
             }
 
@@ -1410,6 +1413,60 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
                 'url'           => wp_get_attachment_url( $attachment_id ),
                 'edit_url'      => get_edit_post_link( $attachment_id, 'raw' ),
                 'title'         => get_the_title( $attachment_id ),
+            );
+        }
+
+
+        private function save_generated_image_as_webp( $binary, $mime ) {
+            $mime = $this->normalize_generated_image_mime( $mime );
+            $source_extension = $this->generated_image_extension( $mime );
+            $source_filename = sanitize_file_name( 'yamandu-source-' . gmdate( 'Ymd-His' ) . '-' . wp_generate_password( 6, false, false ) . '.' . $source_extension );
+            $source_upload = wp_upload_bits( $source_filename, null, $binary );
+
+            if ( ! empty( $source_upload['error'] ) ) {
+                return new WP_Error( 'yamandu_generated_image_upload_failed', (string) $source_upload['error'] );
+            }
+
+            $source_file = isset( $source_upload['file'] ) ? (string) $source_upload['file'] : '';
+            if ( $source_file === '' || ! file_exists( $source_file ) || ! is_readable( $source_file ) ) {
+                return new WP_Error( 'yamandu_generated_image_upload_failed', __( 'Could not prepare the generated image for WebP conversion.', 'yamandu-native-ai-content-creator' ) );
+            }
+
+            $uploads = wp_upload_dir();
+            if ( ! empty( $uploads['error'] ) || empty( $uploads['path'] ) || empty( $uploads['url'] ) ) {
+                $this->safe_unlink( $source_file );
+                return new WP_Error( 'yamandu_generated_image_upload_failed', ! empty( $uploads['error'] ) ? (string) $uploads['error'] : __( 'Upload directory is not available.', 'yamandu-native-ai-content-creator' ) );
+            }
+
+            $webp_filename = sanitize_file_name( 'yamandu-generated-' . gmdate( 'Ymd-His' ) . '-' . wp_generate_password( 6, false, false ) . '.webp' );
+            $webp_filename = wp_unique_filename( $uploads['path'], $webp_filename );
+            $webp_file = path_join( $uploads['path'], $webp_filename );
+
+            $editor = wp_get_image_editor( $source_file );
+            if ( is_wp_error( $editor ) ) {
+                $this->safe_unlink( $source_file );
+                return new WP_Error( 'yamandu_webp_conversion_failed', __( 'The server could not prepare the generated image as WebP.', 'yamandu-native-ai-content-creator' ) . ' ' . $editor->get_error_message() );
+            }
+
+            $saved = $editor->save( $webp_file, 'image/webp' );
+            $this->safe_unlink( $source_file );
+
+            if ( is_wp_error( $saved ) ) {
+                $this->safe_unlink( $webp_file );
+                return new WP_Error( 'yamandu_webp_conversion_failed', __( 'The server could not save the generated image as WebP.', 'yamandu-native-ai-content-creator' ) . ' ' . $saved->get_error_message() );
+            }
+
+            $file = ! empty( $saved['path'] ) ? (string) $saved['path'] : $webp_file;
+            if ( ! file_exists( $file ) || ! is_readable( $file ) ) {
+                return new WP_Error( 'yamandu_webp_conversion_failed', __( 'The generated WebP image could not be found after conversion.', 'yamandu-native-ai-content-creator' ) );
+            }
+
+            $filename = basename( $file );
+
+            return array(
+                'file'     => $file,
+                'url'      => trailingslashit( $uploads['url'] ) . $filename,
+                'filename' => $filename,
             );
         }
 

@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Yamandu Native AI Content Creator 1.0.1\n"
+"Project-Id-Version: Yamandu Native AI Content Creator 1.0.2\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
@@ -647,4 +647,31 @@ msgstr ""
 
 #: admin/class-settings.php
 msgid "A Gemini API key can be restricted to the Gemini API. External requests stay disabled until you enable consent below."
+msgstr ""
+
+msgid "Yamandu is becoming part of your WordPress workflow."
+msgstr ""
+
+msgid "If it has been useful, please share an honest review on WordPress.org. Public feedback helps other site owners decide whether Yamandu fits their publishing routine, and it helps us keep improving the plugin responsibly."
+msgstr ""
+
+msgid "Share feedback on WordPress.org"
+msgstr ""
+
+msgid "Not now"
+msgstr ""
+
+msgid "Could not prepare the generated image for WebP conversion."
+msgstr ""
+
+msgid "Upload directory is not available."
+msgstr ""
+
+msgid "The server could not prepare the generated image as WebP."
+msgstr ""
+
+msgid "The server could not save the generated image as WebP."
+msgstr ""
+
+msgid "The generated WebP image could not be found after conversion."
 msgstr ""

@@ -22,7 +22,9 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
             add_action( 'admin_notices', array( $this, 'admin_notice_missing_consent' ) );
             add_action( 'admin_notices', array( $this, 'admin_notice_missing_key' ) );
             add_action( 'admin_notices', array( $this, 'admin_notice_action_results' ) );
+            add_action( 'admin_notices', array( $this, 'admin_notice_review_request' ) );
             add_action( 'admin_notices', array( $this, 'render_media_library_image_generator' ) );
+            add_action( 'wp_ajax_yamandu_dismiss_review_notice', array( $this, 'ajax_dismiss_review_notice' ) );
 
             if ( defined( 'YAMANDU_BASENAME' ) ) {
                 add_filter( 'plugin_action_links_' . YAMANDU_BASENAME, array( $this, 'plugin_action_links' ) );
@@ -90,7 +92,7 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
                 return;
             }
 
-            $ver = defined( 'YAMANDU_VERSION' ) ? YAMANDU_VERSION : '1.0.1';
+            $ver = defined( 'YAMANDU_VERSION' ) ? YAMANDU_VERSION : '1.0.2';
 
             $css_ver = ( defined( 'YAMANDU_PATH' ) && file_exists( YAMANDU_PATH . 'assets/css/admin.css' ) ) ? (string) filemtime( YAMANDU_PATH . 'assets/css/admin.css' ) : $ver;
             $js_ver  = ( defined( 'YAMANDU_PATH' ) && file_exists( YAMANDU_PATH . 'assets/js/admin.js' ) ) ? (string) filemtime( YAMANDU_PATH . 'assets/js/admin.js' ) : $ver;
@@ -154,6 +156,7 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
                 'noopLabel'             => __( 'No changes', 'yamandu-native-ai-content-creator' ),
                 'errorLabel'            => __( 'Error', 'yamandu-native-ai-content-creator' ),
                 'validateNonce'         => wp_create_nonce( 'yamandu_validate_key' ),
+                'reviewDismissNonce'    => wp_create_nonce( 'yamandu_review_notice' ),
                 'fieldGenerateTip'      => __( 'Generate with AI', 'yamandu-native-ai-content-creator' ),
                 'fieldRegenerateTip'    => __( 'Regenerate with AI', 'yamandu-native-ai-content-creator' ),
                 'fieldTitleLabel'       => __( 'Title', 'yamandu-native-ai-content-creator' ),
@@ -235,6 +238,8 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
             echo '<button type="button" class="button yamandu-copy-text">' . esc_html__( 'Copy text', 'yamandu-native-ai-content-creator' ) . '</button>';
             echo '</p>';
             echo '</div>';
+            echo '<hr />';
+            $this->render_image_generator_box( 0, true );
             echo '</div>';
         }
 
@@ -427,6 +432,58 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
         }
 
 
+
+
+        public function admin_notice_review_request() {
+            if ( defined( 'YAMANDU_PRO_VERSION' ) ) {
+                return;
+            }
+
+            if ( ! current_user_can( 'manage_options' ) ) {
+                return;
+            }
+
+            $user_id = get_current_user_id();
+            if ( $user_id > 0 && get_user_meta( $user_id, 'yamandu_review_notice_dismissed', true ) ) {
+                return;
+            }
+
+            $uses = absint( get_option( 'yamandu_successful_generation_count', 0 ) );
+            if ( $uses < 3 ) {
+                return;
+            }
+
+            $screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+            $screen_id = is_object( $screen ) && isset( $screen->id ) ? (string) $screen->id : '';
+            $allowed = array( 'upload', 'media', 'post', 'settings_page_' . $this->menu_slug );
+            if ( $screen_id !== '' && ! in_array( $screen_id, $allowed, true ) && strpos( $screen_id, 'post' ) === false ) {
+                return;
+            }
+
+            $review_url = 'https://wordpress.org/support/plugin/yamandu-native-ai-content-creator/reviews/';
+
+            echo '<div class="notice notice-info is-dismissible yamandu-review-notice">';
+            echo '<p><strong>' . esc_html__( 'Yamandu is becoming part of your WordPress workflow.', 'yamandu-native-ai-content-creator' ) . '</strong> ';
+            echo esc_html__( 'If it has been useful, please share an honest review on WordPress.org. Public feedback helps other site owners decide whether Yamandu fits their publishing routine, and it helps us keep improving the plugin responsibly.', 'yamandu-native-ai-content-creator' ) . '</p>';
+            echo '<p><a class="button button-primary" target="_blank" rel="noopener noreferrer" href="' . esc_url( $review_url ) . '">' . esc_html__( 'Share feedback on WordPress.org', 'yamandu-native-ai-content-creator' ) . '</a> ';
+            echo '<button type="button" class="button-link yamandu-review-dismiss">' . esc_html__( 'Not now', 'yamandu-native-ai-content-creator' ) . '</button></p>';
+            echo '</div>';
+        }
+
+        public function ajax_dismiss_review_notice() {
+            if ( ! current_user_can( 'manage_options' ) ) {
+                wp_send_json_error( array( 'message' => __( 'You do not have permission to perform this action.', 'yamandu-native-ai-content-creator' ) ), 403 );
+            }
+
+            check_ajax_referer( 'yamandu_review_notice', 'nonce' );
+
+            $user_id = get_current_user_id();
+            if ( $user_id > 0 ) {
+                update_user_meta( $user_id, 'yamandu_review_notice_dismissed', time() );
+            }
+
+            wp_send_json_success();
+        }
 
         public function admin_notice_missing_consent() {
             if ( ! current_user_can( 'manage_options' ) || ! $this->is_relevant_admin_screen() ) {

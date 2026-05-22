@@ -40,6 +40,8 @@ if ( ! class_exists( 'YAMANDU_Ajax' ) ) {
 
             check_ajax_referer( 'yamandu_generate', 'nonce' );
 
+            $this->prepare_long_request();
+
             $attachment_id = isset( $_POST['attachment_id'] ) ? absint( wp_unslash( $_POST['attachment_id'] ) ) : 0;
             if ( $attachment_id <= 0 ) {
                 wp_send_json_error(
@@ -143,6 +145,9 @@ if ( ! class_exists( 'YAMANDU_Ajax' ) ) {
             }
 
             $updated = isset( $result['updated'] ) ? (int) $result['updated'] : 0;
+            if ( $updated > 0 ) {
+                $this->track_successful_generation();
+            }
 
             $post = get_post( $attachment_id );
             $payload = array(
@@ -169,6 +174,8 @@ if ( ! class_exists( 'YAMANDU_Ajax' ) ) {
             }
 
             check_ajax_referer( 'yamandu_generate', 'nonce' );
+
+            $this->prepare_long_request();
 
             $prompt = isset( $_POST['prompt'] ) ? sanitize_textarea_field( wp_unslash( $_POST['prompt'] ) ) : '';
             $prompt = trim( preg_replace( '/\s+/', ' ', $prompt ) );
@@ -232,6 +239,8 @@ if ( ! class_exists( 'YAMANDU_Ajax' ) ) {
                 );
             }
 
+            $this->track_successful_generation();
+
             wp_send_json_success( $result );
         }
 
@@ -246,6 +255,8 @@ if ( ! class_exists( 'YAMANDU_Ajax' ) ) {
             }
 
             check_ajax_referer( 'yamandu_generate', 'nonce' );
+
+            $this->prepare_long_request();
 
             $post_id = isset( $_POST['post_id'] ) ? absint( wp_unslash( $_POST['post_id'] ) ) : 0;
             if ( $post_id > 0 ) {
@@ -314,6 +325,8 @@ if ( ! class_exists( 'YAMANDU_Ajax' ) ) {
                     500
                 );
             }
+
+            $this->track_successful_generation();
 
             wp_send_json_success(
                 array(
@@ -551,6 +564,8 @@ if ( ! class_exists( 'YAMANDU_Ajax' ) ) {
                 exit;
             }
 
+            $this->prepare_long_request();
+
             $fields_all = array( 'title', 'alt' );
             $result = $this->generator->analyze_and_update_attachment( $attachment_id, $options, $overwrite, $fields_all );
 
@@ -578,6 +593,31 @@ if ( ! class_exists( 'YAMANDU_Ajax' ) ) {
             wp_safe_redirect( $redirect_to );
             exit;
         }
+
+        private function prepare_long_request() {
+            if ( function_exists( 'wp_raise_memory_limit' ) ) {
+                wp_raise_memory_limit( 'admin' );
+            }
+
+            if ( function_exists( 'ignore_user_abort' ) ) {
+                ignore_user_abort( true );
+            }
+
+            if ( function_exists( 'session_status' ) && defined( 'PHP_SESSION_ACTIVE' ) && session_status() === PHP_SESSION_ACTIVE && function_exists( 'session_write_close' ) ) {
+                session_write_close();
+            }
+
+            if ( function_exists( 'wp_suspend_cache_addition' ) ) {
+                wp_suspend_cache_addition( true );
+            }
+        }
+
+        private function track_successful_generation( $amount = 1 ) {
+            $amount = max( 1, absint( $amount ) );
+            $count = absint( get_option( 'yamandu_successful_generation_count', 0 ) );
+            update_option( 'yamandu_successful_generation_count', min( 1000, $count + $amount ), false );
+        }
+
         private function option_name() {
             if ( is_object( $this->core ) && method_exists( $this->core, 'option_name' ) ) {
                 return (string) $this->core->option_name();

@@ -65,10 +65,19 @@
   var editAttachmentTimerOne = null;
   var editAttachmentTimerTwo = null;
   var modalButtonTimer = null;
-  var modalObserver = null;
+  var blockSidebarTimer = null;
+  var blockSidebarAttempts = 0;
 
   function isDocumentHidden() {
     return !!(document && document.hidden);
+  }
+
+  function boolCfg(key) {
+    return !!(cfg && (cfg[key] === 1 || cfg[key] === true || cfg[key] === "1"));
+  }
+
+  function shouldUseMediaModalTools() {
+    return boolCfg("isUpload") || boolCfg("isAttachmentEditor");
   }
 
   function setBtnState($btn, state, label) {
@@ -904,22 +913,22 @@
   }
 
   function registerBlockEditorTextSidebar() {
-    if (!cfg || parseInt(cfg.postTextContext, 10) !== 1) return;
-    if (registerBlockEditorTextSidebar.done) return;
-    if (!window.wp || !wp.plugins || !wp.editPost || !wp.element || !wp.components) return;
+    if (!cfg || parseInt(cfg.postTextContext, 10) !== 1) return false;
+    if (registerBlockEditorTextSidebar.done) return true;
+    if (!window.wp || !wp.plugins || !wp.editPost || !wp.element || !wp.components) return false;
     var el = wp.element.createElement;
     var Fragment = wp.element.Fragment;
     var PluginSidebar = wp.editPost.PluginSidebar;
     var PluginSidebarMoreMenuItem = wp.editPost.PluginSidebarMoreMenuItem;
     var PanelBody = wp.components.PanelBody;
-    if (!PluginSidebar || !PluginSidebarMoreMenuItem || !PanelBody) return;
+    if (!PluginSidebar || !PluginSidebarMoreMenuItem || !PanelBody) return false;
     registerBlockEditorTextSidebar.done = true;
     wp.plugins.registerPlugin("yamandu-text-generator", {
       render: function () {
         return el(Fragment, {},
           el(PluginSidebarMoreMenuItem, { target: "yamandu-text-generator-sidebar" }, t("textGeneratorTitle", "Yamandu Text Generator")),
           el(PluginSidebar, { name: "yamandu-text-generator-sidebar", title: t("textGeneratorTitle", "Yamandu Text Generator") },
-            el(PanelBody, { initialOpen: true },
+            el(PanelBody, { initialOpen: false },
               el("div", {
                 className: "yamandu-text-generator-sidebar",
                 ref: function (node) {
@@ -934,7 +943,27 @@
         );
       }
     });
+    return true;
   }
+
+  function scheduleBlockEditorTextSidebar() {
+    if (!cfg || parseInt(cfg.postTextContext, 10) !== 1 || registerBlockEditorTextSidebar.done || isDocumentHidden()) return;
+    window.clearTimeout(blockSidebarTimer);
+    blockSidebarTimer = window.setTimeout(function () {
+      if (isDocumentHidden() || registerBlockEditorTextSidebar.done) return;
+      var ready = registerBlockEditorTextSidebar();
+      blockSidebarAttempts += 1;
+      if (!ready && blockSidebarAttempts < 8) {
+        scheduleBlockEditorTextSidebar();
+      }
+    }, 300);
+  }
+
+  $(document).on("click", ".edit-post-layout, .interface-interface-skeleton, .edit-post-sidebar", function () {
+    if (!registerBlockEditorTextSidebar.done) {
+      scheduleBlockEditorTextSidebar();
+    }
+  });
 
   $(document).on("click", ".yamandu-generate-text", function (e) {
     e.preventDefault();
@@ -1003,21 +1032,13 @@
     "click",
     ".media-modal .attachment, .media-modal .media-toolbar, .media-modal .media-sidebar",
     function () {
+      if (!shouldUseMediaModalTools()) return;
       window.clearTimeout(modalButtonTimer);
       if (!isDocumentHidden()) {
-        modalButtonTimer = window.setTimeout(ensureModalButtons, 50);
+        modalButtonTimer = window.setTimeout(ensureModalButtons, 80);
       }
     }
   );
-
-  if (window.MutationObserver) {
-    modalObserver = new MutationObserver(function () {
-      if (!isDocumentHidden()) {
-        ensureModalButtons();
-      }
-    });
-    modalObserver.observe(document.body, { childList: true, subtree: true });
-  }
 
   if (window.document && document.addEventListener) {
     document.addEventListener("visibilitychange", function () {
@@ -1025,18 +1046,28 @@
         window.clearTimeout(editAttachmentTimerOne);
         window.clearTimeout(editAttachmentTimerTwo);
         window.clearTimeout(modalButtonTimer);
+        window.clearTimeout(blockSidebarTimer);
       }
     });
   }
 
   $(function () {
+    blockSidebarAttempts = 0;
     registerBlockEditorTextSidebar();
-    if (window.wp && wp.domReady) wp.domReady(registerBlockEditorTextSidebar);
-    ensureModalButtons();
-    ensureEditAttachmentButtons();
-    if (!isDocumentHidden()) {
-      editAttachmentTimerOne = window.setTimeout(ensureEditAttachmentButtons, 600);
-      editAttachmentTimerTwo = window.setTimeout(ensureEditAttachmentButtons, 1600);
+    scheduleBlockEditorTextSidebar();
+    if (window.wp && wp.domReady) wp.domReady(function () {
+      registerBlockEditorTextSidebar();
+      scheduleBlockEditorTextSidebar();
+    });
+    if (shouldUseMediaModalTools()) {
+      ensureModalButtons();
+    }
+    if (boolCfg("isAttachmentEditor")) {
+      ensureEditAttachmentButtons();
+      if (!isDocumentHidden()) {
+        editAttachmentTimerOne = window.setTimeout(ensureEditAttachmentButtons, 600);
+        editAttachmentTimerTwo = window.setTimeout(ensureEditAttachmentButtons, 1400);
+      }
     }
   });
 })(jQuery);

@@ -92,7 +92,7 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
                 return;
             }
 
-            $ver = defined( 'YAMANDU_VERSION' ) ? YAMANDU_VERSION : '1.0.2';
+            $ver = defined( 'YAMANDU_VERSION' ) ? YAMANDU_VERSION : '1.0.3';
 
             $css_ver = ( defined( 'YAMANDU_PATH' ) && file_exists( YAMANDU_PATH . 'assets/css/admin.css' ) ) ? (string) filemtime( YAMANDU_PATH . 'assets/css/admin.css' ) : $ver;
             $js_ver  = ( defined( 'YAMANDU_PATH' ) && file_exists( YAMANDU_PATH . 'assets/js/admin.js' ) ) ? (string) filemtime( YAMANDU_PATH . 'assets/js/admin.js' ) : $ver;
@@ -125,6 +125,14 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
 
             $supported_fields = $this->supported_fields();
 
+            $screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+            $screen_id = is_object( $screen ) && isset( $screen->id ) ? (string) $screen->id : '';
+            $screen_base = is_object( $screen ) && isset( $screen->base ) ? (string) $screen->base : '';
+            $post_type = is_object( $screen ) && isset( $screen->post_type ) ? (string) $screen->post_type : '';
+            $is_upload = $hook === 'upload.php' || $screen_id === 'upload';
+            $is_attachment_editor = in_array( $hook, array( 'media.php', 'post.php' ), true ) && ( $post_type === 'attachment' || ( $screen_base === 'post' && $screen_id === 'attachment' ) );
+            $is_post_editor = $is_post_text_context;
+
             $data = array(
                 'ajaxUrl'               => admin_url( 'admin-ajax.php' ),
                 'nonce'                 => wp_create_nonce( 'yamandu_generate' ),
@@ -137,6 +145,9 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
                 'imagePromptRequired'   => __( 'Enter an image prompt first.', 'yamandu-native-ai-content-creator' ),
                 'imageGeneratedLabel'   => __( 'Image generated', 'yamandu-native-ai-content-creator' ),
                 'imageOpenLabel'        => __( 'Open generated image', 'yamandu-native-ai-content-creator' ),
+                'isUpload'              => $is_upload ? 1 : 0,
+                'isAttachmentEditor'   => $is_attachment_editor ? 1 : 0,
+                'isPostEditor'         => $is_post_editor ? 1 : 0,
                 'postTextContext'       => $is_post_text_context ? 1 : 0,
                 'textGeneratorTitle'    => __( 'Yamandu Text Generator', 'yamandu-native-ai-content-creator' ),
                 'textPromptLabel'       => __( 'Text prompt', 'yamandu-native-ai-content-creator' ),
@@ -193,6 +204,10 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
         }
 
         public function add_post_text_metabox() {
+            if ( defined( 'YAMANDU_PRO_VERSION' ) ) {
+                return;
+            }
+
             add_meta_box(
                 'yamandu_text_generator_box',
                 __( 'Yamandu Text Generator', 'yamandu-native-ai-content-creator' ),
@@ -204,6 +219,10 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
         }
 
         public function render_post_text_metabox( $post ) {
+            if ( defined( 'YAMANDU_PRO_VERSION' ) ) {
+                return;
+            }
+
             $post_id = is_object( $post ) && ! empty( $post->ID ) ? absint( $post->ID ) : 0;
             if ( $post_id > 0 && ! current_user_can( 'edit_post', $post_id ) ) {
                 echo '<p>' . esc_html__( 'You do not have permission to edit this post.', 'yamandu-native-ai-content-creator' ) . '</p>';
@@ -674,6 +693,10 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
         }
 
         private function is_post_text_generator_context() {
+            if ( defined( 'YAMANDU_PRO_VERSION' ) ) {
+                return false;
+            }
+
             if ( ! function_exists( 'get_current_screen' ) ) {
                 return false;
             }

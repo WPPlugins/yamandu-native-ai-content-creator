@@ -599,10 +599,6 @@ if ( ! class_exists( 'YAMANDU_Ajax' ) ) {
                 wp_raise_memory_limit( 'admin' );
             }
 
-            if ( function_exists( 'ignore_user_abort' ) ) {
-                ignore_user_abort( true );
-            }
-
             if ( function_exists( 'session_status' ) && defined( 'PHP_SESSION_ACTIVE' ) && session_status() === PHP_SESSION_ACTIVE && function_exists( 'session_write_close' ) ) {
                 session_write_close();
             }

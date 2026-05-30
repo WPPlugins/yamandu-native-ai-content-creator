@@ -282,6 +282,13 @@
     })
       .done(function (res) {
         if (res && res.success) {
+          if (boolCfg("isUpload")) {
+            setBtnState($btn, "done", t("imageGeneratedLabel", "Image generated"));
+            window.setTimeout(function () {
+              window.location.reload();
+            }, 350);
+            return;
+          }
           setImageResult($btn, res.data || {});
           setBtnState($btn, "done", t("imageGeneratedLabel", "Image generated"));
         } else {
@@ -665,6 +672,11 @@
       });
     }
 
+    if (!boolCfg("textAvailable")) {
+      setBtnState($btn, "error", escText(t("providerRequired", "AI provider is not configured.")).slice(0, 36) || t("errorLabel", "Error"));
+      return;
+    }
+
     ajaxGenerate($btn, attachmentId, overwrite, fields);
   });
 
@@ -678,6 +690,11 @@
 
     if (!prompt) {
       setBtnState($btn, "error", t("imagePromptRequired", "Enter an image prompt first."));
+      return;
+    }
+
+    if (!boolCfg("imageAvailable")) {
+      setBtnState($btn, "error", escText(t("imageProviderRequired", "Image generation is not configured.")).slice(0, 36) || t("errorLabel", "Error"));
       return;
     }
 
@@ -849,6 +866,10 @@
     var prompt = String($wrap.find(".yamandu-text-prompt").first().val() || "").trim();
     if (!prompt) {
       setBtnState($btn, "error", t("textPromptRequired", "Enter a text prompt first."));
+      return;
+    }
+    if (!boolCfg("textAvailable")) {
+      setBtnState($btn, "error", escText(t("providerRequired", "AI provider is not configured.")).slice(0, 36) || t("errorLabel", "Error"));
       return;
     }
     setBtnState($btn, "processing", t("textGenerateLabel", "Generate text with AI"));

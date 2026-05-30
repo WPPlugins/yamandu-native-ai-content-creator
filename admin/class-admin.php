@@ -11,12 +11,14 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
         private $core;
         private $utils;
         private $generator;
+        private $ai_gateway;
         private $menu_slug = 'yamandu-settings';
 
         public function __construct( $core ) {
             $this->core      = $core;
             $this->utils     = is_object( $core ) && method_exists( $core, 'utils' ) ? $core->utils() : null;
             $this->generator = is_object( $core ) && method_exists( $core, 'generator' ) ? $core->generator() : null;
+            $this->ai_gateway = is_object( $core ) && method_exists( $core, 'ai_gateway' ) ? $core->ai_gateway() : null;
 
             add_action( 'admin_menu', array( $this, 'add_admin_menu' ) );
             add_action( 'admin_notices', array( $this, 'admin_notice_missing_consent' ) );
@@ -92,7 +94,7 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
                 return;
             }
 
-            $ver = defined( 'YAMANDU_VERSION' ) ? YAMANDU_VERSION : '1.0.3';
+            $ver = defined( 'YAMANDU_VERSION' ) ? YAMANDU_VERSION : '1.1.0';
 
             $css_ver = ( defined( 'YAMANDU_PATH' ) && file_exists( YAMANDU_PATH . 'assets/css/admin.css' ) ) ? (string) filemtime( YAMANDU_PATH . 'assets/css/admin.css' ) : $ver;
             $js_ver  = ( defined( 'YAMANDU_PATH' ) && file_exists( YAMANDU_PATH . 'assets/js/admin.js' ) ) ? (string) filemtime( YAMANDU_PATH . 'assets/js/admin.js' ) : $ver;
@@ -122,6 +124,8 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
             );
 
             $options = $this->get_options();
+            $gateway = $this->ai_gateway();
+            $integration_mode = is_object( $gateway ) && method_exists( $gateway, 'get_mode' ) ? $gateway->get_mode() : 'legacy';
 
             $supported_fields = $this->supported_fields();
 
@@ -184,6 +188,11 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
                 'statusRemoving'        => __( 'Removing...', 'yamandu-native-ai-content-creator' ),
                 'consentRequired'       => $this->third_party_requests_disabled_message(),
                 'consentEnabled'        => $this->third_party_requests_enabled( $options ) ? 1 : 0,
+                'integrationMode'       => $integration_mode,
+                'textAvailable'         => $this->generation_available( 'text', $options ) ? 1 : 0,
+                'imageAvailable'        => $this->generation_available( 'image', $options ) ? 1 : 0,
+                'providerRequired'      => $this->provider_not_configured_message( 'text' ),
+                'imageProviderRequired' => $this->provider_not_configured_message( 'image' ),
                 'siteLocale'            => $this->get_site_locale(),
                 'supportedFields'       => array_values( array_keys( $supported_fields ) ),
                 'supportedFieldLabels'  => $supported_fields,
@@ -283,7 +292,7 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
                 return;
             }
 
-            echo '<p>' . esc_html__( 'Generate title and alt text for this image using Gemini image understanding.', 'yamandu-native-ai-content-creator' ) . '</p>';
+            echo '<p>' . esc_html__( 'Generate title and alt text for this image using the configured AI provider.', 'yamandu-native-ai-content-creator' ) . '</p>';
 
             echo '<p><button type="button" class="button yamandu-generate" data-attachment-id="' . esc_attr( (string) $post->ID ) . '" data-overwrite="0">' . esc_html__( 'Generate metadata with AI', 'yamandu-native-ai-content-creator' ) . '</button></p>';
 
@@ -315,8 +324,8 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
                 return;
             }
 
-            if ( ! $this->api_key_configured( $options ) ) {
-                echo '<p>' . esc_html( $this->api_key_missing_message() ) . '</p>';
+            if ( ! $this->generation_available( 'image', $options ) ) {
+                echo '<p>' . esc_html( $this->provider_not_configured_message( 'image' ) ) . '</p>';
                 echo '<p><a class="button" href="' . esc_url( $this->get_settings_page_url() ) . '">' . esc_html__( 'Open Yamandu settings', 'yamandu-native-ai-content-creator' ) . '</a></p>';
                 echo '</div>';
                 return;
@@ -329,6 +338,11 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
 
         private function render_image_generator_box( $attachment_id = 0, $wide = true ) {
             $attachment_id = absint( $attachment_id );
+            $options       = $this->get_options();
+            if ( ! $this->third_party_requests_enabled( $options ) || ! $this->generation_available( 'image', $options ) ) {
+                return;
+            }
+
             $classes       = $wide ? 'yamandu-image-generator yamandu-image-generator-wide' : 'yamandu-image-generator';
             $field_id      = 'yamandu-image-prompt-' . ( $attachment_id > 0 ? $attachment_id : 'library' );
 
@@ -435,7 +449,7 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
                     continue;
                 }
 
-                $result = $this->generator->analyze_and_update_attachment( $attachment_id, $options, $overwrite, array( 'title', 'alt' ) );
+                $result = $this->generator->analyze_and_update_attachment( $attachment_id, $options, $overwrite, array( 'title', 'alt' ), array( 'apply_overwrite_generate' => false ) );
                 if ( is_wp_error( $result ) ) {
                     $errors++;
                     $last_err = $result->get_error_message();
@@ -531,17 +545,16 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
                 return;
             }
 
-            $api_key = isset( $options['api_key'] ) ? trim( (string) $options['api_key'] ) : '';
-            if ( $api_key !== '' ) {
+            if ( $this->generation_available( 'text', $options ) ) {
                 return;
             }
 
             $url = $this->get_settings_page_url();
 
-            echo '<div class="notice notice-error"><p><strong>' . esc_html__( 'Yamandu requires a Google API key.', 'yamandu-native-ai-content-creator' ) . '</strong> ';
+            echo '<div class="notice notice-error"><p><strong>' . esc_html__( 'Yamandu needs an AI provider.', 'yamandu-native-ai-content-creator' ) . '</strong> ';
             echo esc_html__( 'Go to', 'yamandu-native-ai-content-creator' ) . ' ';
             echo wp_kses( '<a href="' . esc_url( $url ) . '">' . esc_html__( 'Settings → Yamandu', 'yamandu-native-ai-content-creator' ) . '</a>', array( 'a' => array( 'href' => array() ) ) );
-            echo ' ' . esc_html__( 'to add your key.', 'yamandu-native-ai-content-creator' );
+            echo ' ' . esc_html( $this->provider_not_configured_message( 'text' ) );
             echo '</p></div>';
         }
 
@@ -726,7 +739,27 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
             return __( 'Third-party requests are disabled. Enable consent in the plugin settings to continue.', 'yamandu-native-ai-content-creator' );
         }
 
-        private function api_key_configured( $options = null ) {
+        private function ai_gateway() {
+            if ( is_object( $this->ai_gateway ) ) {
+                return $this->ai_gateway;
+            }
+
+            if ( is_object( $this->core ) && method_exists( $this->core, 'ai_gateway' ) ) {
+                $this->ai_gateway = $this->core->ai_gateway();
+            }
+
+            return is_object( $this->ai_gateway ) ? $this->ai_gateway : null;
+        }
+
+        private function generation_available( $capability = 'text', $options = null ) {
+            $gateway = $this->ai_gateway();
+            if ( is_object( $gateway ) && method_exists( $gateway, 'is_connector_mode' ) && $gateway->is_connector_mode() ) {
+                if ( $capability === 'image' ) {
+                    return method_exists( $gateway, 'is_image_generation_available' ) && $gateway->is_image_generation_available();
+                }
+                return method_exists( $gateway, 'is_text_available' ) && $gateway->is_text_available();
+            }
+
             if ( ! is_array( $options ) ) {
                 $options = $this->get_options();
             }
@@ -735,7 +768,22 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
             return $api_key !== '';
         }
 
+        private function api_key_configured( $options = null ) {
+            return $this->generation_available( 'text', $options );
+        }
+
         private function api_key_missing_message() {
+            return $this->provider_not_configured_message( 'text' );
+        }
+
+        private function provider_not_configured_message( $capability = 'text' ) {
+            $gateway = $this->ai_gateway();
+            if ( is_object( $gateway ) && method_exists( $gateway, 'is_ai_client_available' ) && $gateway->is_ai_client_available() ) {
+                return $capability === 'image'
+                    ? __( 'Configure an AI provider with image generation support in WordPress Connectors or configure the legacy Gemini API key.', 'yamandu-native-ai-content-creator' )
+                    : __( 'Configure an AI provider in WordPress Connectors or configure the legacy Gemini API key.', 'yamandu-native-ai-content-creator' );
+            }
+
             return __( 'API key is not configured.', 'yamandu-native-ai-content-creator' );
         }
 

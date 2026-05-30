@@ -11,12 +11,14 @@ if ( ! class_exists( 'YAMANDU_Ajax' ) ) {
         private $core;
         private $utils;
         private $api_client;
+        private $ai_gateway;
         private $generator;
 
         public function __construct( $core ) {
             $this->core       = $core;
             $this->utils      = is_object( $core ) && method_exists( $core, 'utils' ) ? $core->utils() : null;
             $this->api_client = is_object( $core ) && method_exists( $core, 'api_client' ) ? $core->api_client() : null;
+            $this->ai_gateway = is_object( $core ) && method_exists( $core, 'ai_gateway' ) ? $core->ai_gateway() : null;
             $this->generator  = is_object( $core ) && method_exists( $core, 'generator' ) ? $core->generator() : null;
 
             add_action( 'wp_ajax_yamandu_generate', array( $this, 'ajax_generate' ) );
@@ -26,6 +28,42 @@ if ( ! class_exists( 'YAMANDU_Ajax' ) ) {
             add_action( 'wp_ajax_yamandu_remove_key', array( $this, 'ajax_remove_key' ) );
 
             add_action( 'admin_post_yamandu_single', array( $this, 'handle_single_admin_post' ) );
+        }
+
+        private function ai_gateway() {
+            if ( is_object( $this->ai_gateway ) ) {
+                return $this->ai_gateway;
+            }
+
+            if ( is_object( $this->core ) && method_exists( $this->core, 'ai_gateway' ) ) {
+                $this->ai_gateway = $this->core->ai_gateway();
+            }
+
+            return is_object( $this->ai_gateway ) ? $this->ai_gateway : null;
+        }
+
+        private function generation_available( $capability = 'text' ) {
+            $gateway = $this->ai_gateway();
+            if ( is_object( $gateway ) && method_exists( $gateway, 'is_connector_mode' ) && $gateway->is_connector_mode() ) {
+                if ( $capability === 'image' ) {
+                    return method_exists( $gateway, 'is_image_generation_available' ) && $gateway->is_image_generation_available();
+                }
+                return method_exists( $gateway, 'is_text_available' ) && $gateway->is_text_available();
+            }
+
+            $options = $this->options();
+            return ! empty( $options['api_key'] );
+        }
+
+        private function provider_not_configured_message( $capability = 'text' ) {
+            $gateway = $this->ai_gateway();
+            if ( is_object( $gateway ) && method_exists( $gateway, 'is_ai_client_available' ) && $gateway->is_ai_client_available() ) {
+                return $capability === 'image'
+                    ? __( 'Configure an AI provider with image generation support in WordPress Connectors or configure the legacy Gemini API key.', 'yamandu-native-ai-content-creator' )
+                    : __( 'Configure an AI provider in WordPress Connectors or configure the legacy Gemini API key.', 'yamandu-native-ai-content-creator' );
+            }
+
+            return __( 'API key is not configured.', 'yamandu-native-ai-content-creator' );
         }
 
         public function ajax_generate() {
@@ -114,11 +152,10 @@ if ( ! class_exists( 'YAMANDU_Ajax' ) ) {
                 );
             }
 
-            $api_key = isset( $options['api_key'] ) ? trim( (string) $options['api_key'] ) : '';
-            if ( $api_key === '' ) {
+            if ( ! $this->generation_available( 'text' ) ) {
                 wp_send_json_error(
                     array(
-                        'message' => __( 'API key is not configured.', 'yamandu-native-ai-content-creator' ),
+                        'message' => $this->provider_not_configured_message( 'text' ),
                     ),
                     400
                 );
@@ -133,7 +170,7 @@ if ( ! class_exists( 'YAMANDU_Ajax' ) ) {
                 );
             }
 
-            $result = $this->generator->analyze_and_update_attachment( $attachment_id, $options, $overwrite, $fields_limit );
+            $result = $this->generator->analyze_and_update_attachment( $attachment_id, $options, $overwrite, $fields_limit, array( 'apply_overwrite_generate' => true ) );
 
             if ( is_wp_error( $result ) ) {
                 wp_send_json_error(
@@ -209,11 +246,10 @@ if ( ! class_exists( 'YAMANDU_Ajax' ) ) {
                 );
             }
 
-            $api_key = isset( $options['api_key'] ) ? trim( (string) $options['api_key'] ) : '';
-            if ( $api_key === '' ) {
+            if ( ! $this->generation_available( 'image' ) ) {
                 wp_send_json_error(
                     array(
-                        'message' => __( 'API key is not configured.', 'yamandu-native-ai-content-creator' ),
+                        'message' => $this->provider_not_configured_message( 'image' ),
                     ),
                     400
                 );
@@ -296,11 +332,10 @@ if ( ! class_exists( 'YAMANDU_Ajax' ) ) {
                 );
             }
 
-            $api_key = isset( $options['api_key'] ) ? trim( (string) $options['api_key'] ) : '';
-            if ( $api_key === '' ) {
+            if ( ! $this->generation_available( 'text' ) ) {
                 wp_send_json_error(
                     array(
-                        'message' => __( 'API key is not configured.', 'yamandu-native-ai-content-creator' ),
+                        'message' => $this->provider_not_configured_message( 'text' ),
                     ),
                     400
                 );
@@ -539,12 +574,11 @@ if ( ! class_exists( 'YAMANDU_Ajax' ) ) {
                 exit;
             }
 
-            $api_key = isset( $options['api_key'] ) ? trim( (string) $options['api_key'] ) : '';
-            if ( $api_key === '' ) {
+            if ( ! $this->generation_available( 'text' ) ) {
                 $redirect_to = add_query_arg(
                     $this->add_notice_query_args( array(
                         'yamandu_notice' => 'single_error',
-                        'yamandu_error'  => rawurlencode( __( 'API key is not configured.', 'yamandu-native-ai-content-creator' ) ),
+                        'yamandu_error'  => rawurlencode( $this->provider_not_configured_message( 'text' ) ),
                     ) ),
                     $redirect_to
                 );

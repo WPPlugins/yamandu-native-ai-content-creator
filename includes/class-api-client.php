@@ -63,7 +63,7 @@ if ( ! class_exists( 'YAMANDU_API_Client' ) ) {
             $model = $this->get_option_value( 'model', '' );
             $model = is_string( $model ) ? trim( $model ) : '';
             if ( $model === '' ) {
-                $model = 'gemini-2.5-flash';
+                $model = 'gemini-3.5-flash';
             }
             if ( is_object( $this->utils ) && method_exists( $this->utils, 'sanitize_model' ) ) {
                 $model = $this->utils->sanitize_model( $model );
@@ -404,8 +404,8 @@ if ( ! class_exists( 'YAMANDU_API_Client' ) ) {
 
             $allowed = array(
                 'gemini-2.5-flash-image',
-                'gemini-3.1-flash-image-preview',
-                'gemini-3-pro-image-preview',
+                'gemini-3.1-flash-image',
+                'gemini-3-pro-image',
                 'imagen-4.0-generate-001',
                 'imagen-4.0-fast-generate-001',
                 'imagen-4.0-ultra-generate-001',
@@ -584,7 +584,7 @@ if ( ! class_exists( 'YAMANDU_API_Client' ) ) {
             );
 
             if ( is_wp_error( $res ) ) {
-                $fallback_model = 'gemini-2.5-flash';
+                $fallback_model = 'gemini-3.5-flash';
 
                 if ( $model_try !== $fallback_model ) {
                     $res2 = $this->call_gemini_api(
@@ -629,13 +629,11 @@ if ( ! class_exists( 'YAMANDU_API_Client' ) ) {
 
         private function allowed_gemini_text_models() {
             return array(
-                'gemini-2.5-flash',
-                'gemini-2.5-flash-lite',
-                'gemini-2.5-pro',
-                'gemini-3.1-flash-lite',
-                'gemini-3.1-flash-lite-preview',
-                'gemini-3-flash-preview',
+                'gemini-3.5-flash',
                 'gemini-3.1-pro-preview',
+                'gemini-3-flash-preview',
+                'gemini-2.5-pro',
+                'gemini-2.5-flash',
             );
         }
 

@@ -11,15 +11,39 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
         private $core;
         private $utils;
         private $api_client;
+        private $ai_gateway;
         private $req_id = '';
 
         public function __construct( $core ) {
             $this->core       = $core;
             $this->utils      = is_object( $core ) && method_exists( $core, 'utils' ) ? $core->utils() : null;
             $this->api_client = is_object( $core ) && method_exists( $core, 'api_client' ) ? $core->api_client() : null;
+            $this->ai_gateway = is_object( $core ) && method_exists( $core, 'ai_gateway' ) ? $core->ai_gateway() : null;
         }
 
-        public function analyze_and_update_attachment( $attachment_id, $options, $overwrite, $fields_limit ) {
+        private function ai_gateway() {
+            if ( is_object( $this->ai_gateway ) ) {
+                return $this->ai_gateway;
+            }
+
+            if ( is_object( $this->core ) && method_exists( $this->core, 'ai_gateway' ) ) {
+                $this->ai_gateway = $this->core->ai_gateway();
+            }
+
+            return is_object( $this->ai_gateway ) ? $this->ai_gateway : null;
+        }
+
+        private function connector_text_available( $model_preference = '' ) {
+            $gateway = $this->ai_gateway();
+            return is_object( $gateway ) && method_exists( $gateway, 'is_connector_mode' ) && $gateway->is_connector_mode() && method_exists( $gateway, 'is_text_available' ) && $gateway->is_text_available( $model_preference );
+        }
+
+        private function connector_image_available( $model_preference = '' ) {
+            $gateway = $this->ai_gateway();
+            return is_object( $gateway ) && method_exists( $gateway, 'is_connector_mode' ) && $gateway->is_connector_mode() && method_exists( $gateway, 'is_image_generation_available' ) && $gateway->is_image_generation_available( $model_preference );
+        }
+
+        public function analyze_and_update_attachment( $attachment_id, $options, $overwrite, $fields_limit, $context = array() ) {
 
             $attachment_id = absint( $attachment_id );
             $post          = get_post( $attachment_id );
@@ -49,7 +73,8 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
             }
 
             $options = is_array( $options ) ? $options : array();
-            $overwrite_generate = ! empty( $options['overwrite_generate'] );
+            $context = is_array( $context ) ? $context : array();
+            $overwrite_generate = ! empty( $context['apply_overwrite_generate'] ) && ! empty( $options['overwrite_generate'] );
 
             if ( ! $this->third_party_requests_enabled( $options ) ) {
                 return $this->third_party_requests_disabled_error();
@@ -424,7 +449,20 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
             if ( ! $this->third_party_requests_enabled( $options ) ) {
                 return $this->third_party_requests_disabled_error();
             }
+
             $api_key = isset( $options['api_key'] ) ? trim( (string) $options['api_key'] ) : '';
+
+            if ( $this->connector_text_available() ) {
+                $connector_result = $this->generate_metadata_with_connector_attempt( $context, $lang_info, $options, false, 0 );
+                if ( ! is_wp_error( $connector_result ) ) {
+                    return $connector_result;
+                }
+
+                if ( $api_key === '' ) {
+                    return $connector_result;
+                }
+            }
+
             if ( $api_key === '' ) {
                 return new WP_Error( 'no_api_key', __( 'Missing Gemini API key.', 'yamandu-native-ai-content-creator' ) );
             }
@@ -432,9 +470,146 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
             return $this->generate_metadata_with_gemini_attempt( $context, $lang_info, $options, false, 0 );
         }
 
+        private function generate_metadata_with_connector_attempt( $context, $lang_info, $options, $did_retry_strict, $attempt ) {
+            $options = is_array( $options ) ? $options : array();
+            $gateway = $this->ai_gateway();
+
+            if ( ! is_object( $gateway ) || ! method_exists( $gateway, 'generate_json' ) ) {
+                return new WP_Error( 'yamandu_ai_gateway_unavailable', __( 'AI gateway is not available.', 'yamandu-native-ai-content-creator' ) );
+            }
+
+            $language_tag = ! empty( $lang_info['bcp47'] ) ? (string) $lang_info['bcp47'] : 'en-US';
+            $labels         = ! empty( $context['labels'] ) && is_array( $context['labels'] ) ? $context['labels'] : array();
+            $web_entities   = ! empty( $context['webEntities'] ) && is_array( $context['webEntities'] ) ? $context['webEntities'] : array();
+            $logo_names     = ! empty( $context['logoNames'] ) && is_array( $context['logoNames'] ) ? $context['logoNames'] : array();
+            $filename_terms = ! empty( $context['filenameTerms'] ) && is_array( $context['filenameTerms'] ) ? $context['filenameTerms'] : array();
+            $ocr_text       = isset( $context['ocrText'] ) ? (string) $context['ocrText'] : '';
+            $existing       = ! empty( $context['existing'] ) && is_array( $context['existing'] ) ? $context['existing'] : array();
+            $attachment_id  = ! empty( $context['attachmentId'] ) ? (int) $context['attachmentId'] : 0;
+
+            $requested_fields = ! empty( $context['requestedFields'] ) && is_array( $context['requestedFields'] ) ? array_values( array_intersect( array_map( 'strval', $context['requestedFields'] ), array( 'title', 'alt' ) ) ) : array( 'title', 'alt' );
+            if ( empty( $requested_fields ) ) {
+                $requested_fields = array( 'title', 'alt' );
+            }
+
+            $labels_text   = ! empty( $labels ) ? implode( ', ', array_slice( array_map( 'strval', $labels ), 0, 12 ) ) : '—';
+            $web_text      = ! empty( $web_entities ) ? implode( ', ', array_slice( array_map( 'strval', $web_entities ), 0, 12 ) ) : '—';
+            $logo_text     = ! empty( $logo_names ) ? implode( ', ', array_slice( array_map( 'strval', $logo_names ), 0, 8 ) ) : '—';
+            $filename_text = ! empty( $filename_terms ) ? implode( ', ', array_slice( array_map( 'strval', $filename_terms ), 0, 10 ) ) : '—';
+
+            $ocr_text = trim( (string) $ocr_text );
+            if ( $ocr_text !== '' && $ocr_text !== '—' ) {
+                $ocr_text = $this->trim_to_word_boundary( $ocr_text, 800 );
+                $ocr_text = preg_replace( '~\s+~', ' ', $ocr_text );
+            }
+
+            $ex_title = isset( $existing['title'] ) ? preg_replace( "/
+|
+|
+/u", ' ', (string) $existing['title'] ) : '';
+            $ex_alt   = isset( $existing['alt'] ) ? preg_replace( "/
+|
+|
+/u", ' ', (string) $existing['alt'] ) : '';
+            $fields_text = implode( ', ', $requested_fields );
+
+            if ( $did_retry_strict ) {
+                $prompt  = "Return ONLY valid JSON with keys: {$fields_text}. No markdown, no code fences, no extra keys.
+";
+                $prompt .= "Language: {$language_tag}.
+";
+                $prompt .= "Limits: title <= 70 characters; alt <= 160 characters.
+";
+                $prompt .= "Avoid placeholders, labels, explanations and generic phrases.
+";
+                $prompt .= "Analyze the attached image directly when available.
+";
+            } else {
+                $prompt  = "Generate WordPress image metadata in {$language_tag}. Return only valid JSON with keys: {$fields_text}.
+";
+                $prompt .= "Analyze the attached image directly when available. Use filename terms and existing metadata only as secondary clues.
+";
+                $prompt .= "Title must be natural and concise, maximum 70 characters. Alt text must describe the image accessibly, maximum 160 characters.
+";
+                $prompt .= "Do not mention SEO, metadata, detected labels, AI, or that the image was analyzed.
+";
+            }
+
+            $prompt .= "Filename terms: {$filename_text}.
+";
+            $prompt .= "Existing title: " . ( $ex_title !== '' ? $this->trim_to_word_boundary( $ex_title, 180 ) : '—' ) . ".
+";
+            $prompt .= "Existing alt: " . ( $ex_alt !== '' ? $this->trim_to_word_boundary( $ex_alt, 220 ) : '—' ) . ".
+";
+            $prompt .= "Labels: {$labels_text}.
+";
+            $prompt .= "Web entities: {$web_text}.
+";
+            $prompt .= "Logo names: {$logo_text}.
+";
+            $prompt .= "OCR text: " . ( $ocr_text !== '' ? $ocr_text : '—' ) . ".
+";
+
+            $file_path = $attachment_id ? $this->get_best_attachment_ai_path( $attachment_id ) : '';
+            $mime_type = '';
+            if ( $file_path !== '' ) {
+                $ft = wp_check_filetype( $file_path );
+                $mime_type = ! empty( $ft['type'] ) ? (string) $ft['type'] : 'image/jpeg';
+            }
+
+            $res = $gateway->generate_json(
+                $prompt,
+                $this->get_metadata_response_schema( $requested_fields ),
+                array(
+                    'task'        => 'image_metadata',
+                    'capability'  => 'text',
+                    'file_path'   => $file_path,
+                    'mime_type'   => $mime_type,
+                    'temperature' => $did_retry_strict ? 0.1 : 0.25,
+                    'max_tokens'  => 512,
+                    'timeout'     => 90,
+                )
+            );
+
+            if ( is_wp_error( $res ) ) {
+                return $res;
+            }
+
+            $meta = array();
+            foreach ( array( 'title', 'alt' ) as $k ) {
+                $value = isset( $res[ $k ] ) ? $this->clean_generated_text( (string) $res[ $k ] ) : '';
+                $value = preg_replace( "/
+|
+|
+/u", ' ', $value );
+                $value = $this->trim_to_word_boundary( $value, $k === 'title' ? 70 : 160 );
+                $meta[ $k ] = $value;
+            }
+
+            if ( $this->is_placeholder_metadata( $meta ) ) {
+                if ( ! $did_retry_strict ) {
+                    return $this->generate_metadata_with_connector_attempt( $context, $lang_info, $options, true, 0 );
+                }
+                if ( $attempt < 1 ) {
+                    return $this->generate_metadata_with_connector_attempt( $context, $lang_info, $options, true, $attempt + 1 );
+                }
+            }
+
+            foreach ( $requested_fields as $field ) {
+                if ( empty( $meta[ $field ] ) ) {
+                    if ( ! $did_retry_strict ) {
+                        return $this->generate_metadata_with_connector_attempt( $context, $lang_info, $options, true, 0 );
+                    }
+                    return new WP_Error( 'yamandu_empty_metadata_field', __( 'The AI provider returned empty image metadata.', 'yamandu-native-ai-content-creator' ) );
+                }
+            }
+
+            return $meta;
+        }
+
         private function generate_metadata_with_gemini_attempt( $context, $lang_info, $options, $did_retry_strict, $attempt ) {
             $options     = is_array( $options ) ? $options : array();
-            $saved_model = ! empty( $options['model'] ) ? $this->normalize_gemini_model_id( (string) $options['model'] ) : 'gemini-2.5-flash';
+            $saved_model = ! empty( $options['model'] ) ? $this->normalize_gemini_model_id( (string) $options['model'] ) : 'gemini-3.5-flash';
             $api_key     = isset( $options['api_key'] ) ? trim( (string) $options['api_key'] ) : '';
             $model       = $this->get_runtime_gemini_model( $api_key, $saved_model );
 
@@ -829,12 +1004,12 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
             }
         
             if ( is_wp_error( $models ) ) {
-                return $selected ?: 'gemini-2.5-flash';
+                return $selected ?: 'gemini-3.5-flash';
             }
         
             $best = $this->pick_preferred_gemini_model( $models );
             if ( is_wp_error( $best ) ) {
-                return $selected ?: 'gemini-2.5-flash';
+                return $selected ?: 'gemini-3.5-flash';
             }
         
             set_transient( $t_key, $best, 6 * HOUR_IN_SECONDS );
@@ -855,7 +1030,7 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
                 }
             }
 
-            return array( 'gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro', 'gemini-3.1-flash-lite', 'gemini-3.1-flash-lite-preview', 'gemini-3-flash-preview', 'gemini-3.1-pro-preview' );
+            return array( 'gemini-3.5-flash', 'gemini-3.1-pro-preview', 'gemini-3-flash-preview', 'gemini-2.5-pro', 'gemini-2.5-flash' );
         }
 
         private function pick_preferred_gemini_model( $models ) {
@@ -866,13 +1041,11 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
             $models = array_values( array_filter( array_map( 'strval', $models ) ) );
 
             $priority = array(
-                'gemini-2.5-flash',
-                'gemini-2.5-flash-lite',
-                'gemini-2.5-pro',
-                'gemini-3.1-flash-lite',
-                'gemini-3.1-flash-lite-preview',
-                'gemini-3-flash-preview',
+                'gemini-3.5-flash',
                 'gemini-3.1-pro-preview',
+                'gemini-3-flash-preview',
+                'gemini-2.5-pro',
+                'gemini-2.5-flash',
             );
 
             foreach ( $priority as $p ) {
@@ -1112,15 +1285,8 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
                 return $this->third_party_requests_disabled_error();
             }
 
-            $api_key = isset( $options['api_key'] ) ? trim( (string) $options['api_key'] ) : '';
-            if ( $api_key === '' ) {
-                return new WP_Error( 'yamandu_missing_api_key', __( 'API key is missing.', 'yamandu-native-ai-content-creator' ) );
-            }
-
             $lang_info    = $this->get_language_info();
             $language_tag = ! empty( $lang_info['bcp47'] ) ? (string) $lang_info['bcp47'] : 'en-US';
-            $saved_model  = ! empty( $options['model'] ) ? $this->normalize_gemini_model_id( (string) $options['model'] ) : 'gemini-2.5-flash';
-            $model        = $this->get_runtime_gemini_model( $api_key, $saved_model );
 
             $post_title = '';
             $post_id    = absint( $post_id );
@@ -1145,6 +1311,39 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
 
             $instruction = "You are helping write native WordPress post content. Write in {$language_tag}. Follow the user's prompt precisely. Return only the generated text, without prefaces, markdown fences, labels, or explanations. Use natural editorial language and avoid generic AI filler.";
             $full_prompt = $instruction . "\n\n" . implode( "\n", $context_lines ) . "\n\nUser prompt: " . $prompt;
+
+            if ( $this->connector_text_available() ) {
+                $gateway = $this->ai_gateway();
+                $text = $gateway->generate_text(
+                    $full_prompt,
+                    array(
+                        'task'        => 'text',
+                        'capability'  => 'text',
+                        'temperature' => 0.7,
+                        'max_tokens'  => 8192,
+                        'timeout'     => 120,
+                    )
+                );
+
+                if ( is_wp_error( $text ) ) {
+                    return $text;
+                }
+
+                $text = $this->normalize_post_text_output( $text );
+                if ( $text === '' ) {
+                    return new WP_Error( 'yamandu_ai_no_text', __( 'The AI provider returned no text output.', 'yamandu-native-ai-content-creator' ) );
+                }
+
+                return $text;
+            }
+
+            $api_key = isset( $options['api_key'] ) ? trim( (string) $options['api_key'] ) : '';
+            if ( $api_key === '' ) {
+                return new WP_Error( 'yamandu_missing_api_key', __( 'API key is missing.', 'yamandu-native-ai-content-creator' ) );
+            }
+
+            $saved_model = ! empty( $options['model'] ) ? $this->normalize_gemini_model_id( (string) $options['model'] ) : 'gemini-3.5-flash';
+            $model       = $this->get_runtime_gemini_model( $api_key, $saved_model );
 
             $generation_config = array(
                 'temperature'     => 0.7,
@@ -1318,23 +1517,35 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
                 return $this->third_party_requests_disabled_error();
             }
 
-            $api_key = isset( $options['api_key'] ) ? trim( (string) $options['api_key'] ) : '';
-            if ( $api_key === '' ) {
-                return new WP_Error( 'yamandu_missing_api_key', __( 'API key is missing.', 'yamandu-native-ai-content-creator' ) );
-            }
+            if ( $this->connector_image_available() ) {
+                $gateway = $this->ai_gateway();
+                $generated = $gateway->generate_image(
+                    $prompt,
+                    array(
+                        'task'       => 'image_generation',
+                        'capability' => 'image',
+                        'timeout'    => 120,
+                    )
+                );
+            } else {
+                $api_key = isset( $options['api_key'] ) ? trim( (string) $options['api_key'] ) : '';
+                if ( $api_key === '' ) {
+                    return new WP_Error( 'yamandu_missing_api_key', __( 'API key is missing.', 'yamandu-native-ai-content-creator' ) );
+                }
 
-            if ( ! is_object( $this->api_client ) || ! method_exists( $this->api_client, 'call_image_generation_api' ) ) {
-                return new WP_Error( 'yamandu_image_generator_unavailable', __( 'Image generator is not available.', 'yamandu-native-ai-content-creator' ) );
-            }
+                if ( ! is_object( $this->api_client ) || ! method_exists( $this->api_client, 'call_image_generation_api' ) ) {
+                    return new WP_Error( 'yamandu_image_generator_unavailable', __( 'Image generator is not available.', 'yamandu-native-ai-content-creator' ) );
+                }
 
-            $generated = $this->api_client->call_image_generation_api(
-                $prompt,
-                array(
-                    'api_key' => $api_key,
-                    'model'   => isset( $options['image_generation_model'] ) ? (string) $options['image_generation_model'] : '',
-                    'timeout' => 120,
-                )
-            );
+                $generated = $this->api_client->call_image_generation_api(
+                    $prompt,
+                    array(
+                        'api_key' => $api_key,
+                        'model'   => isset( $options['image_generation_model'] ) ? (string) $options['image_generation_model'] : '',
+                        'timeout' => 120,
+                    )
+                );
+            }
 
             if ( is_wp_error( $generated ) ) {
                 return $generated;

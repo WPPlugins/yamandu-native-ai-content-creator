@@ -14,6 +14,7 @@ if ( ! class_exists( 'YAMANDU_Core' ) ) {
 
         private $utils = null;
         private $api_client = null;
+        private $ai_gateway = null;
         private $generator = null;
         private $ajax = null;
         private $admin = null;
@@ -39,6 +40,7 @@ if ( ! class_exists( 'YAMANDU_Core' ) ) {
             $files = array(
                 YAMANDU_PATH . 'includes/class-utils.php',
                 YAMANDU_PATH . 'includes/class-api-client.php',
+                YAMANDU_PATH . 'includes/class-ai-gateway.php',
                 YAMANDU_PATH . 'includes/class-generator.php',
                 YAMANDU_PATH . 'includes/class-ajax.php',
                 YAMANDU_PATH . 'admin/class-admin.php',
@@ -66,6 +68,10 @@ if ( ! class_exists( 'YAMANDU_Core' ) ) {
 
             if ( class_exists( 'YAMANDU_API_Client' ) ) {
                 $this->api_client = new YAMANDU_API_Client( $this );
+            }
+
+            if ( class_exists( 'YAMANDU_AI_Gateway' ) ) {
+                $this->ai_gateway = new YAMANDU_AI_Gateway( $this );
             }
 
             if ( class_exists( 'YAMANDU_Generator' ) ) {
@@ -105,7 +111,7 @@ if ( ! class_exists( 'YAMANDU_Core' ) ) {
             <ul>
                 <li><?php echo esc_html__( 'Image file content for attachments you choose to process manually.', 'yamandu-native-ai-content-creator' ); ?></li>
                 <li><?php echo esc_html__( 'Existing attachment metadata (such as title and alt text) when you regenerate content for an attachment.', 'yamandu-native-ai-content-creator' ); ?></li>
-                <li><?php echo esc_html__( 'Image content, filename terms, and existing metadata that may be included in the Gemini prompt used to generate metadata.', 'yamandu-native-ai-content-creator' ); ?></li>
+                <li><?php echo esc_html__( 'Image content, filename terms, and existing metadata that may be included in the prompt used to generate metadata.', 'yamandu-native-ai-content-creator' ); ?></li>
                 <li><?php echo esc_html__( 'Site language/locale and plugin settings relevant to generation, such as the selected model.', 'yamandu-native-ai-content-creator' ); ?></li>
                 <li><?php echo esc_html__( 'Text prompts and optional selected post text when you use the post editor text generator.', 'yamandu-native-ai-content-creator' ); ?></li>
             </ul>
@@ -113,14 +119,14 @@ if ( ! class_exists( 'YAMANDU_Core' ) ) {
             <h3><?php echo esc_html__( 'Where the data is sent', 'yamandu-native-ai-content-creator' ); ?></h3>
             <p>
                 <?php
-                echo wp_kses_post( '<a href="' . esc_url( 'https://ai.google.dev/' ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Gemini API', 'yamandu-native-ai-content-creator' ) . '</a>' );
-                echo ' ' . esc_html__( 'is the Google service configured with your API key. Processing is subject to Google’s terms and privacy policy.', 'yamandu-native-ai-content-creator' );
+                echo wp_kses_post( '<a href="' . esc_url( 'https://wordpress.org/' ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Configured AI provider', 'yamandu-native-ai-content-creator' ) . '</a>' );
+                echo ' ' . esc_html__( 'is the service configured by your site administrator. Processing is subject to the provider’s terms and privacy policy.', 'yamandu-native-ai-content-creator' );
                 ?>
             </p>
             <p>
                 <?php
                 echo esc_html__( 'Learn more:', 'yamandu-native-ai-content-creator' ) . ' ';
-                echo wp_kses_post( '<a href="' . esc_url( 'https://policies.google.com/privacy' ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Google Privacy Policy', 'yamandu-native-ai-content-creator' ) . '</a>.' );
+                echo wp_kses_post( '<a href="' . esc_url( 'https://wordpress.org/about/privacy/' ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Provider privacy policy', 'yamandu-native-ai-content-creator' ) . '</a>.' );
                 ?>
             </p>
 
@@ -133,9 +139,9 @@ if ( ! class_exists( 'YAMANDU_Core' ) ) {
             <ul>
                 <li><?php echo esc_html__( 'Generated metadata is stored in your WordPress database as attachment fields such as the post title and the image alt text meta.', 'yamandu-native-ai-content-creator' ); ?></li>
                 <li><?php echo esc_html__( 'Generated post text is inserted only when an editor chooses to insert or replace content in the post editor.', 'yamandu-native-ai-content-creator' ); ?></li>
-                <li><?php echo esc_html__( 'The plugin stores your API key and related settings in the WordPress options table to authenticate requests to third-party APIs.', 'yamandu-native-ai-content-creator' ); ?></li>
+                <li><?php echo esc_html__( 'The plugin may store a legacy Gemini API key and related settings in the WordPress options table when native WordPress connectors are not available.', 'yamandu-native-ai-content-creator' ); ?></li>
                 <li><?php echo esc_html__( 'The plugin stores whether third-party requests are enabled and whether plugin data should be deleted on uninstall.', 'yamandu-native-ai-content-creator' ); ?></li>
-                <li><?php echo esc_html__( 'The plugin may cache the list of available Gemini models using WordPress transients to improve performance.', 'yamandu-native-ai-content-creator' ); ?></li>
+                <li><?php echo esc_html__( 'The plugin may cache the list of available legacy Gemini models using WordPress transients to improve performance.', 'yamandu-native-ai-content-creator' ); ?></li>
             </ul>
 
             <h3><?php echo esc_html__( 'Privacy considerations and compliance', 'yamandu-native-ai-content-creator' ); ?></h3>
@@ -165,8 +171,13 @@ if ( ! class_exists( 'YAMANDU_Core' ) ) {
                 'api_key'                     => '',
                 'api_key_hash'                => '',
                 'api_validated'               => 0,
-                'model'                       => 'gemini-2.5-flash',
+                'model'                       => 'gemini-3.5-flash',
                 'image_generation_model'      => 'gemini-2.5-flash-image',
+                'yamandu_text_model_preference'           => '',
+                'yamandu_title_model_preference'          => '',
+                'yamandu_excerpt_model_preference'        => '',
+                'yamandu_image_metadata_model_preference' => '',
+                'yamandu_image_generation_model_preference' => '',
                 'enable_third_party_requests' => 0,
                 'delete_data_on_uninstall'    => 0,
                 'overwrite_generate'          => 0,
@@ -253,6 +264,10 @@ if ( ! class_exists( 'YAMANDU_Core' ) ) {
 
         public function api_client() {
             return $this->api_client;
+        }
+
+        public function ai_gateway() {
+            return $this->ai_gateway;
         }
 
         public function generator() {

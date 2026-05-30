@@ -1,161 +1,173 @@
-=== Yamandu Native AI Content Creator ===
+=== Yamandu Native AI Content Creator – AI Writer, Image Generator & Alt Text ===
 Contributors: redepiabanha
-Tags: ai content, image generator, alt text, seo, accessibility
+Tags: ai content, ai writer, image generator, alt text, openai
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.0.3
+Stable tag: 1.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Create AI post text, images, titles, and alt text in native WordPress workflows for SEO, accessibility, and editorial speed.
+AI writer, image generator, and alt text generator for WordPress with Gemini, OpenAI, Media Library workflows, SEO and accessibility.
 
 == Description ==
 
-Yamandu Native AI Content Creator brings practical AI assistance into the WordPress editorial workflow without forcing publishers, agencies, and site owners into a separate content platform.
+Yamandu Native AI Content Creator adds practical AI writing, image generation, image titles, and alt text generation to native WordPress workflows. It is built for publishers, agencies, marketing teams, and site owners who want faster content production without moving editorial work into a separate platform.
 
-The plugin helps teams create prompt-based post text, generate images, and produce useful image titles and alt text directly inside familiar WordPress screens. It is built for editorial operations that care about speed, consistency, accessibility, search visibility, and control over how external AI services are used.
+Use Yamandu to generate post text in the editor, create images from prompts, improve image alt text for accessibility and image SEO, and organize media with useful attachment titles. The plugin works inside familiar WordPress screens: Gutenberg, Classic Editor, the Media Library, attachment edit screens, row actions, bulk actions, and the Yamandu settings page.
 
-Yamandu uses Gemini model workflows for image understanding, text generation, image generation, and metadata creation. The result is a cleaner content process: editors can create text inside Gutenberg or the Classic Editor, generate new images for the Media Library, and improve attachment metadata from native WordPress interfaces.
+Yamandu 1.1.0 supports the WordPress AI Client and Connectors when available. That means compatible sites can use AI providers configured in `Settings -> Connectors`, including Google/Gemini and OpenAI through their connector integrations. For older WordPress environments or sites not using connectors, the legacy direct Gemini API integration remains available as a fallback.
 
-= A native workflow for serious content teams =
+= AI content creation inside WordPress =
 
-Yamandu is designed for websites where publishing efficiency matters, but quality and governance cannot be sacrificed. Instead of adding a heavy dashboard or proprietary content layer, it works with WordPress posts, media attachments, metadata fields, row actions, bulk actions, and settings screens.
+Yamandu focuses on the editorial tasks that WordPress teams repeat every day:
 
-This makes the plugin especially useful for:
+* Generate AI post text from editorial prompts.
+* Insert generated text into Gutenberg or Classic Editor workflows.
+* Create AI-generated images and save them to the WordPress Media Library.
+* Generate image alt text for accessibility and image SEO.
+* Generate image attachment titles for cleaner media organization.
+* Process selected images with Media Library bulk actions.
+* Regenerate metadata intentionally when a replacement is needed.
 
-* Publishers that need a faster editorial workflow.
-* Agencies managing content production for multiple websites.
-* Marketing teams that want consistent image metadata and AI-assisted drafting.
-* Site owners who need better media titles and alt text without manual repetition.
-* WordPress administrators who want explicit control over API keys, models, consent, and overwrite behavior.
+= Why Yamandu is different =
 
-= Core advantages =
+Many WordPress AI plugins focus only on chat, only on alt text, only on filename-based image attributes, or only on a separate content platform. Yamandu combines AI writing, AI image generation, and native image metadata workflows in a focused plugin designed for professional publishing.
 
-* Native WordPress integration: generate content where editors already work.
-* Gutenberg and Classic Editor support for prompt-based post text generation.
-* Media Library integration for AI image generation and metadata workflows.
-* Attachment-level actions for individual image titles and alt text.
-* Row actions and bulk actions for efficient media operations.
-* Intentional regeneration controls to avoid accidental replacement of existing metadata.
-* Configurable overwrite behavior for administrators who need stricter control.
-* Google API key ownership remains with the site administrator.
-* External requests remain disabled until administrator consent is enabled.
-* Generated metadata is stored in native WordPress fields, not in a proprietary content layer.
-* Focused SEO and accessibility benefits without turning the plugin into a bloated SEO suite.
+Core advantages:
 
-= What the plugin can generate =
+* Native WordPress integration instead of a separate writing dashboard.
+* AI writer tools for the post editor.
+* AI image generator for the Media Library.
+* AI alt text generator for existing image attachments.
+* Image title generation for better media organization.
+* Bulk image metadata generation from the Media Library list view.
+* Model preferences for text, titles, excerpts, image metadata, and image generation.
+* WordPress Connectors support when available.
+* Legacy Gemini API fallback for older environments.
+* Explicit administrator consent before external AI requests are allowed.
+* Generated metadata stored in native WordPress fields.
+* Focused SEO and accessibility benefits without replacing a full SEO plugin.
 
-* Post text from editorial prompts inside the WordPress editor.
-* AI-generated images saved directly to the WordPress Media Library.
-* Image attachment titles designed for cleaner media organization.
-* Image alt text written to support accessibility and image SEO.
+= Supported AI provider workflows =
 
-= Editorial highlights =
+When WordPress AI Client and Connectors are available, Yamandu can use compatible providers configured in WordPress:
 
-* Generate content without reloading the editor.
-* Insert generated text into the current post workflow.
-* Create images from written prompts in the WordPress dashboard.
-* Generate metadata for one image at a time from the attachment screen.
-* Process selected images through Media Library bulk actions.
-* Regenerate eligible fields when an intentional replacement is needed.
-* Validate the Google API key from the plugin settings screen.
-* Choose supported Gemini text models and image generation model options.
-* Enable or disable third-party processing through an explicit consent setting.
-* Choose whether plugin settings and cached data should be removed on uninstall.
+* Gemini for text generation and image understanding.
+* Google Imagen and Nano Banana image models for image generation.
+* OpenAI GPT models for text generation and image understanding when available through Connectors.
+* OpenAI image models for image generation when available through Connectors.
 
-= Built for control, not blind automation =
+When Connectors are not available or not configured, Yamandu can continue using the legacy direct Gemini API integration configured in `Settings -> Yamandu`.
 
-Yamandu does not treat AI generation as an invisible background process. Administrators decide when external requests are allowed, which API key is used, which model options are selected, which fields are eligible for generation, and whether existing metadata may be overwritten.
+= Model preferences =
 
-This approach is important for professional publishing environments. It helps teams improve speed while preserving editorial judgment, compliance awareness, and control over the final content that appears on the site.
+Yamandu lets administrators choose model preferences for the main generation tasks:
 
-= Supported model families =
+* Editorial text model.
+* Title model.
+* Excerpt model.
+* Image metadata model.
+* Image generation model.
 
-Yamandu includes settings for Gemini text generation and image generation workflows, including official Gemini, Nano Banana, Nano Banana 2, Nano Banana Pro, and Imagen 4 model options as available in the plugin settings.
+The available options depend on the providers connected in WordPress. If a compatible model is not selected, Yamandu can use the automatic recommended option.
+
+= Built for control =
+
+Yamandu does not treat AI as invisible background automation. Administrators control whether third-party requests are enabled, which provider path is used, which model preferences are selected, and when metadata should be generated or regenerated.
+
+This matters for real editorial operations. AI can speed up drafting, image creation, alt text, and media organization, but teams still need human review, predictable settings, and clear control over external processing.
 
 == Installation ==
 
-3. Create or select a Google API key restricted to the Gemini API.
-4. Open `Settings -> Yamandu`.
-5. Enter your Google API key.
-6. Enable third-party requests.
-7. Save the settings.
-8. Validate the API key.
-9. Select the preferred text and image generation model options.
-10. Save the settings.
+1. Install and activate Yamandu Native AI Content Creator.
+2. Open `Settings -> Yamandu`.
+3. Enable third-party requests only if the site administrator agrees to send selected content to the configured AI provider.
+4. If your site has WordPress AI Client and Connectors, configure a compatible provider in `Settings -> Connectors`.
+5. Return to `Settings -> Yamandu`, choose model preferences if available, and save changes.
+6. If Connectors are not available, create a Gemini API key, enter it in the legacy API settings, save, validate the key, and choose the legacy Gemini model options.
+7. Use the post editor or Media Library actions to generate text, images, image titles, and alt text.
 
 == External Services ==
 
-This plugin connects to external Google services only after an administrator explicitly enables third-party requests and provides a Google API key.
+Yamandu connects to external AI services only after an administrator enables third-party requests in the plugin settings and configures either a WordPress AI connector or the legacy Gemini API key.
 
-Services used by the plugin:
+Depending on the enabled workflow, data sent to an AI provider may include text prompts, selected post text, draft instructions, image prompts, selected image file content, image URLs or file data, filenames, existing image metadata, site language information, and generation settings.
 
-* Gemini API / Generative Language API: https://ai.google.dev/
+Requests are made only when an authorized administrator or editor triggers generation through the post editor, Media Library, attachment edit screen, row actions, bulk actions, or image creation interface.
+
+Services that may be used depending on configuration:
+
+* Google Gemini API and related Google AI services: https://ai.google.dev/
+* Google AI terms: https://ai.google.dev/gemini-api/terms
 * Google Privacy Policy: https://policies.google.com/privacy
+* OpenAI API, when configured through WordPress Connectors: https://platform.openai.com/docs
+* OpenAI Terms of Use: https://openai.com/policies/terms-of-use
+* OpenAI Privacy Policy: https://openai.com/policies/privacy-policy
 
-Data sent to external services may include selected image file content, image URLs or file data when required by the chosen workflow, existing image metadata, filename terms, site language information, generation settings, text prompts, and optional selected post text when the editor text generator is used.
-
-Requests are made only for administrator-triggered generation, Media Library bulk operations, or image creation actions initiated through the plugin.
-
-Important setup notes:
-
-* Enable the Gemini API for the Google project used by the plugin.
-* Restrict the Google API key to the Gemini API.
-* Third-party requests must be enabled before the API key can be validated.
-* Yamandu uses the API key entered in the plugin settings screen. A service account JSON file is not required.
+When Yamandu uses WordPress AI Client and Connectors, provider credentials are managed by WordPress and the corresponding connector/provider plugin. When Yamandu uses the legacy fallback, the Gemini API key is entered directly in `Settings -> Yamandu`.
 
 == Frequently Asked Questions ==
 
 = What does Yamandu Native AI Content Creator do? =
 
-Yamandu helps WordPress teams generate post text, create images, and produce image titles and alt text from native WordPress workflows.
+Yamandu helps WordPress teams generate AI post text, create images, and produce image titles and alt text from native WordPress workflows.
 
-= Does the plugin work with Gutenberg? =
+= Does Yamandu work with Gutenberg? =
 
-Yes. Yamandu includes prompt-based post text generation for Gutenberg and also supports the Classic Editor workflow.
+Yes. Yamandu includes prompt-based AI writing support for Gutenberg and also supports Classic Editor workflows.
 
-= Can it generate images inside WordPress? =
+= Can Yamandu generate images inside WordPress? =
 
 Yes. The plugin can create images from prompts and save the generated files directly to the WordPress Media Library.
 
-= Can it generate alt text for existing images? =
+= Can Yamandu generate alt text for existing images? =
 
 Yes. Yamandu can generate image alt text for WordPress image attachments to support accessibility and image SEO.
 
-= Can it generate media titles? =
+= Can Yamandu generate media titles? =
 
 Yes. The plugin can generate attachment titles to improve media organization and metadata quality.
 
-= Does it support bulk processing? =
+= Does Yamandu support bulk processing? =
 
 Yes. Selected images can be processed through Media Library bulk actions, which helps teams improve metadata across multiple attachments more efficiently.
 
 = Will Yamandu overwrite existing metadata? =
 
-Standard generation can be configured to respect existing fields. Regeneration actions are intentional replacement actions and may overwrite eligible fields.
+Standard generation can respect existing fields. AI buttons and explicit regeneration actions are intentional replacement workflows and may overwrite eligible fields according to the selected behavior.
 
-= Does the plugin send data to external services? =
+= Does Yamandu require WordPress 7.0? =
 
-Yes, but only after an administrator enables third-party requests in the plugin settings. Requests may include selected image content, image URLs or file data, existing metadata, filename terms, site language information, generation settings, prompts, and optional selected post text.
+No. Yamandu keeps compatibility with older WordPress environments through the legacy Gemini API fallback. WordPress AI Client and Connectors are used when available.
 
-= Which Google services are used? =
+= Does Yamandu support OpenAI? =
 
-The plugin uses Gemini API / Generative Language API for image understanding, text generation, metadata generation, and image generation workflows.
+Yes, when OpenAI is available through WordPress AI Client and Connectors. Yamandu does not add a separate OpenAI API key screen; provider credentials are managed through WordPress Connectors.
+
+= Does Yamandu support Gemini? =
+
+Yes. Yamandu supports Google AI Studio API for Gemini through WordPress Connectors when available and also keeps the legacy direct Gemini API fallback.
 
 = Does Yamandu replace a full SEO plugin? =
 
-No. Yamandu focuses on AI-assisted content creation, image generation, image titles, and alt text. It is designed to complement a professional WordPress publishing stack rather than replace broader SEO, schema, analytics, or technical optimization tools.
+No. Yamandu focuses on AI-assisted content creation, image generation, image titles, and alt text. It is designed to complement SEO plugins rather than replace broader SEO, schema, analytics, or technical optimization tools.
 
 = What happens when the plugin is uninstalled? =
 
-By default, uninstall preserves plugin data. Administrators can enable data removal on uninstall in the plugin settings.
+By default, uninstall preserves plugin data. Administrators can enable data removal on uninstall in the settings page.
 
 == Changelog ==
 
+= 1.1.0 =
+* Added WordPress AI Client and Connectors support as the preferred integration path when available.
+* Added connector-based model preferences for editorial text, titles, excerpts, image metadata, and image generation.
+* Added connector-compatible support for Google AI Studio and OpenAI providers while preserving the legacy Gemini API fallback.
+* Improved model lists for connected providers and image generation workflows.
+
 = 1.0.3 =
 * Reduced background activity in the post editor to improve Classic Editor and Gutenberg responsiveness.
-* Kept the text and image generators available without running media-library watchers on regular writing screens.
+* Kept the text and image generators available without running Media Library watchers on regular writing screens.
 * Improved compatibility behavior when Yamandu Pro is active.
 
 = 1.0.2 =

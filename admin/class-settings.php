@@ -53,6 +53,37 @@ if ( ! class_exists( 'YAMANDU_Settings' ) ) {
                 );
 
                 add_settings_section(
+                    'yamandu_section_legacy_api',
+                    __( 'Legacy Gemini fallback', 'yamandu-native-ai-content-creator' ),
+                    array( $this, 'render_section_legacy_api' ),
+                    $this->menu_slug
+                );
+
+                add_settings_field(
+                    'yamandu_api_key',
+                    __( 'Google API key', 'yamandu-native-ai-content-creator' ),
+                    array( $this, 'render_field_api_key' ),
+                    $this->menu_slug,
+                    'yamandu_section_legacy_api'
+                );
+
+                add_settings_field(
+                    'yamandu_model',
+                    __( 'Gemini model', 'yamandu-native-ai-content-creator' ),
+                    array( $this, 'render_field_model' ),
+                    $this->menu_slug,
+                    'yamandu_section_legacy_api'
+                );
+
+                add_settings_field(
+                    'yamandu_image_generation_model',
+                    __( 'Image generation model', 'yamandu-native-ai-content-creator' ),
+                    array( $this, 'render_field_image_generation_model' ),
+                    $this->menu_slug,
+                    'yamandu_section_legacy_api'
+                );
+
+                add_settings_section(
                     'yamandu_section_models',
                     __( 'AI models', 'yamandu-native-ai-content-creator' ),
                     array( $this, 'render_section_models' ),
@@ -277,6 +308,10 @@ if ( ! class_exists( 'YAMANDU_Settings' ) ) {
             echo ' ' . esc_html__( 'in APIs & Services > Credentials and restrict it to the Gemini API when possible.', 'yamandu-native-ai-content-creator' ) . '</li>';
             echo '<li>' . esc_html__( 'Paste the key here, enable third-party requests below, click “Validate API Key”, choose the Gemini model, and save changes.', 'yamandu-native-ai-content-creator' ) . '</li>';
             echo '</ol>';
+        }
+
+        public function render_section_legacy_api() {
+            echo '<p>' . esc_html__( 'Optional fallback for sites where a connected AI provider or a selected connector model returns authentication or capability errors. If a connector does not work in this environment, disable the failing API/provider in Settings > Connectors and use the legacy Gemini API integration below.', 'yamandu-native-ai-content-creator' ) . '</p>';
         }
 
         public function render_section_models() {

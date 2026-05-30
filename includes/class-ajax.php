@@ -44,11 +44,16 @@ if ( ! class_exists( 'YAMANDU_Ajax' ) ) {
 
         private function generation_available( $capability = 'text' ) {
             $gateway = $this->ai_gateway();
+            $connector_available = false;
             if ( is_object( $gateway ) && method_exists( $gateway, 'is_connector_mode' ) && $gateway->is_connector_mode() ) {
                 if ( $capability === 'image' ) {
-                    return method_exists( $gateway, 'is_image_generation_available' ) && $gateway->is_image_generation_available();
+                    $connector_available = method_exists( $gateway, 'is_image_generation_available' ) && $gateway->is_image_generation_available();
+                } else {
+                    $connector_available = method_exists( $gateway, 'is_text_available' ) && $gateway->is_text_available();
                 }
-                return method_exists( $gateway, 'is_text_available' ) && $gateway->is_text_available();
+                if ( $connector_available ) {
+                    return true;
+                }
             }
 
             $options = $this->options();

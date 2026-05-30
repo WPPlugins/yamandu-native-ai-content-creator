@@ -94,7 +94,7 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
                 return;
             }
 
-            $ver = defined( 'YAMANDU_VERSION' ) ? YAMANDU_VERSION : '1.1.0';
+            $ver = defined( 'YAMANDU_VERSION' ) ? YAMANDU_VERSION : '1.1.1';
 
             $css_ver = ( defined( 'YAMANDU_PATH' ) && file_exists( YAMANDU_PATH . 'assets/css/admin.css' ) ) ? (string) filemtime( YAMANDU_PATH . 'assets/css/admin.css' ) : $ver;
             $js_ver  = ( defined( 'YAMANDU_PATH' ) && file_exists( YAMANDU_PATH . 'assets/js/admin.js' ) ) ? (string) filemtime( YAMANDU_PATH . 'assets/js/admin.js' ) : $ver;
@@ -753,11 +753,16 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
 
         private function generation_available( $capability = 'text', $options = null ) {
             $gateway = $this->ai_gateway();
+            $connector_available = false;
             if ( is_object( $gateway ) && method_exists( $gateway, 'is_connector_mode' ) && $gateway->is_connector_mode() ) {
                 if ( $capability === 'image' ) {
-                    return method_exists( $gateway, 'is_image_generation_available' ) && $gateway->is_image_generation_available();
+                    $connector_available = method_exists( $gateway, 'is_image_generation_available' ) && $gateway->is_image_generation_available();
+                } else {
+                    $connector_available = method_exists( $gateway, 'is_text_available' ) && $gateway->is_text_available();
                 }
-                return method_exists( $gateway, 'is_text_available' ) && $gateway->is_text_available();
+                if ( $connector_available ) {
+                    return true;
+                }
             }
 
             if ( ! is_array( $options ) ) {

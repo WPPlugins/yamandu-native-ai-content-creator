@@ -124,7 +124,7 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
                     return $fallback;
                 }
 
-                return $result;
+                return $this->format_connector_error_for_user( $result );
             }
 
             return $this->legacy_generate_text( $prompt, $args );
@@ -152,16 +152,12 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
                     return $result;
                 }
 
-                $task = isset( $args['task'] ) ? sanitize_key( (string) $args['task'] ) : '';
-                $has_file = ! empty( $args['file_path'] );
-                if ( $task !== 'image_metadata' || ! $has_file ) {
-                    $fallback = $this->legacy_fallback_after_connector_error( $result, $prompt, $schema, $args, 'json' );
-                    if ( $fallback !== null ) {
-                        return $fallback;
-                    }
+                $fallback = $this->legacy_fallback_after_connector_error( $result, $prompt, $schema, $args, 'json' );
+                if ( $fallback !== null ) {
+                    return $fallback;
                 }
 
-                return $result;
+                return $this->format_connector_error_for_user( $result );
             }
 
             return $this->legacy_generate_json( $prompt, $schema, $args );
@@ -189,13 +185,18 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
                     return $fallback;
                 }
 
-                return $result;
+                return $this->format_connector_error_for_user( $result );
             }
 
             return $this->legacy_generate_image( $prompt, $args );
         }
 
         private function connector_generate_text( $prompt, $args = array() ) {
+            $manual_error = $this->manual_model_preference_error( $args, 'text' );
+            if ( is_wp_error( $manual_error ) ) {
+                return $manual_error;
+            }
+
             $builder = $this->build_ai_prompt( $prompt, $args );
             if ( is_wp_error( $builder ) ) {
                 return $builder;
@@ -247,6 +248,11 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
         }
 
         private function connector_generate_json_once( $prompt, $schema, $args = array() ) {
+            $manual_error = $this->manual_model_preference_error( $args, 'text' );
+            if ( is_wp_error( $manual_error ) ) {
+                return $manual_error;
+            }
+
             $builder = $this->build_ai_prompt( $prompt, $args );
             if ( is_wp_error( $builder ) ) {
                 return $builder;
@@ -291,16 +297,15 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
                 $args['task'] = sanitize_key( (string) $task );
             }
 
-            $attempts = array();
-            $seen     = array();
             $selected = $this->get_model_preference_value_from_args( $args, 'text' );
-
-            if ( $selected !== '' && $this->model_value_is_connected( 'text', $selected, $task ) ) {
+            if ( $selected !== '' ) {
                 $attempt = $args;
                 $attempt['model_preference'] = array( $selected );
-                $attempts[] = $attempt;
-                $seen[ $selected ] = true;
+                return array( $attempt );
             }
+
+            $attempts = array();
+            $seen     = array();
 
             foreach ( $this->get_connected_models_for_capability( 'text', $task ) as $item ) {
                 $value = isset( $item['value'] ) ? $this->sanitize_model( (string) $item['value'] ) : '';
@@ -512,6 +517,11 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
         }
 
         private function connector_generate_image( $prompt, $args = array() ) {
+            $manual_error = $this->manual_model_preference_error( $args, 'image' );
+            if ( is_wp_error( $manual_error ) ) {
+                return $manual_error;
+            }
+
             $attempts = $this->image_generation_attempt_args( $args );
             $last_error = null;
 
@@ -550,16 +560,15 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
             $args['task'] = 'image_generation';
             $args['capability'] = 'image';
 
-            $attempts = array();
-            $seen     = array();
             $selected = $this->get_model_preference_value_from_args( $args, 'image' );
-
-            if ( $selected !== '' && $this->model_value_is_connected( 'image', $selected, 'image_generation' ) ) {
+            if ( $selected !== '' ) {
                 $attempt = $args;
                 $attempt['model_preference'] = array( $selected );
-                $attempts[] = $attempt;
-                $seen[ $selected ] = true;
+                return array( $attempt );
             }
+
+            $attempts = array();
+            $seen     = array();
 
             foreach ( $this->get_connected_models_for_capability( 'image', 'image_generation' ) as $item ) {
                 $value = isset( $item['value'] ) ? $this->sanitize_model( (string) $item['value'] ) : '';
@@ -603,7 +612,7 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
             }
 
             $message = (string) $error->get_error_message();
-            if ( preg_match( '/\b(400|401|403|404)\b/', $message, $m ) ) {
+            if ( preg_match( '/\b(400|401|403|404|429)\b/', $message, $m ) ) {
                 return absint( $m[1] );
             }
 
@@ -1293,6 +1302,72 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
                 'data'      => $data,
                 'mime_type' => $mime,
             );
+        }
+
+        private function manual_model_preference_error( $args, $capability = 'text' ) {
+            $args       = is_array( $args ) ? $args : array();
+            $capability = $this->normalize_capability( $capability );
+            $selected   = $this->get_model_preference_value_from_args( $args, $capability );
+
+            if ( $selected === '' ) {
+                return null;
+            }
+
+            $task = isset( $args['task'] ) ? sanitize_key( (string) $args['task'] ) : '';
+            if ( ! $this->model_value_is_connected( $capability, $selected, $task ) ) {
+                return new WP_Error(
+                    'yamandu_selected_connector_model_unavailable',
+                    __( 'The selected AI model is not currently available from the connected provider. Choose Automatic recommended, reconnect the provider in WordPress Connectors, or configure the legacy Gemini API integration in Yamandu settings.', 'yamandu-native-ai-content-creator' ),
+                    array( 'selected_model' => $selected )
+                );
+            }
+
+            return null;
+        }
+
+        private function format_connector_error_for_user( $error ) {
+            if ( ! is_wp_error( $error ) ) {
+                return $error;
+            }
+
+            if ( $this->is_connector_authentication_error( $error ) ) {
+                return new WP_Error(
+                    'yamandu_connector_authentication_failed',
+                    __( 'The selected AI connector or model could not authenticate with the provider. Disable the failing API/provider in WordPress Connectors and use the legacy Gemini API integration in Yamandu settings, or choose Automatic recommended only when you want WordPress to try another connected model.', 'yamandu-native-ai-content-creator' ),
+                    array(
+                        'status'           => $this->error_status_code( $error ),
+                        'original_code'    => $error->get_error_code(),
+                        'original_message' => $error->get_error_message(),
+                    )
+                );
+            }
+
+            if ( $error->get_error_code() === 'yamandu_selected_connector_model_unavailable' ) {
+                return $error;
+            }
+
+            return $error;
+        }
+
+        private function is_connector_authentication_error( $error ) {
+            if ( ! is_wp_error( $error ) ) {
+                return false;
+            }
+
+            if ( $this->error_status_code( $error ) === 401 ) {
+                return true;
+            }
+
+            $message = strtolower( (string) $error->get_error_message() );
+            $data    = $error->get_error_data();
+            if ( is_array( $data ) || is_object( $data ) ) {
+                $message .= ' ' . strtolower( wp_json_encode( $data ) );
+            }
+
+            return strpos( $message, 'access_token_type_unsupported' ) !== false
+                || strpos( $message, 'unauthenticated' ) !== false
+                || strpos( $message, 'invalid authentication credentials' ) !== false
+                || strpos( $message, 'oauth 2 access token' ) !== false;
         }
 
         private function legacy_fallback_after_connector_error( $connector_error, $prompt, $schema, $args, $type ) {

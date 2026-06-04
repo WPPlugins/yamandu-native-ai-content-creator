@@ -1,10 +1,5 @@
 msgid ""
-msgstr ""
-"Project-Id-Version: Yamandu Native AI Content Creator 1.1.1\n"
-"MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
-"Content-Transfer-Encoding: 8bit\n"
-"X-Domain: yamandu-native-ai-content-creator\n"
+msgstr "Project-Id-Version: Yamandu Native AI Content Creator 1.1.2\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nX-Domain: yamandu-native-ai-content-creator\n"
 
 #: admin/class-settings.php
 msgid "(Gemini API) in the same project."
@@ -91,7 +86,7 @@ msgid "API key validation failed."
 msgstr ""
 
 #: includes/class-core.php
-msgid "are Google services configured with your API key. Processing is subject to Google\u2019s terms and privacy policy."
+msgid "are Google services configured with your API key. Processing is subject to Google’s terms and privacy policy."
 msgstr ""
 
 #: includes/class-generator.php
@@ -413,7 +408,7 @@ msgid "Overwrite behavior"
 msgstr ""
 
 #: admin/class-settings.php
-msgid "Paste the key here, enable third-party requests below, click \u201CValidate API Key\u201D, choose the Gemini model, and save changes."
+msgid "Paste the key here, enable third-party requests below, click “Validate API Key”, choose the Gemini model, and save changes."
 msgstr ""
 
 #: admin/class-settings.php
@@ -469,7 +464,7 @@ msgid "Settings page is not available."
 msgstr ""
 
 #: admin/class-admin.php
-msgid "Settings \u2192 Yamandu"
+msgid "Settings → Yamandu"
 msgstr ""
 
 #: includes/class-core.php
@@ -644,7 +639,6 @@ msgstr ""
 msgid "Generated post text is inserted only when an editor chooses to insert or replace content in the post editor."
 msgstr ""
 
-
 #: admin/class-settings.php
 msgid "A Gemini API key can be restricted to the Gemini API. External requests stay disabled until you enable consent below."
 msgstr ""
@@ -675,3 +669,12 @@ msgstr ""
 
 msgid "The generated WebP image could not be found after conversion."
 msgstr ""
+
+#: plugin-header
+msgid "Yamandu Native AI Content Creator"
+msgstr ""
+
+#: plugin-header
+msgid "Generate images, title and alt text with AI to improve media metadata, SEO, and accessibility."
+msgstr ""
+

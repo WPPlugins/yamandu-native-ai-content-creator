@@ -1,0 +1,680 @@
+msgid ""
+msgstr "Project-Id-Version: Yamandu Native AI Content Creator 1.1.2\nReport-Msgid-Bugs-To: \nPOT-Creation-Date: 2026-06-04 00:00+0000\nPO-Revision-Date: 2026-06-04 00:00+0000\nLast-Translator: Rede Piabanha\nLanguage-Team: pt_BR\nLanguage: pt_PT\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=(n != 1);\nX-Generator: Yamandu localization build 1.1.2\n"
+
+#: admin/class-settings.php
+msgid "(Gemini API) in the same project."
+msgstr "(API Gemini) no mesmo projeto."
+
+#: admin/class-settings.php
+msgid "A single Google API key can be used for both Vision and Gemini if enabled in your Google Cloud project. External requests stay disabled until you enable consent below."
+msgstr "Uma única chave de API do Google pode ser usada para Vision e Gemini se ambos estiverem ativados no seu projeto do Google Cloud. As solicitações externas permanecem desativadas até que você habilite o consentimento abaixo."
+
+#: admin/class-settings.php
+msgid "Activate billing for the project and enable the"
+msgstr "Ative o faturamento do projeto e habilite a"
+
+#: admin/class-admin.php admin/class-settings.php includes/class-core.php
+msgid "Yamandu"
+msgstr "Yamandu"
+
+#: includes/class-core.php
+msgid "Yamandu can send data to third-party services in order to generate post text and image metadata such as image titles and alt text for SEO and accessibility. These requests only run after an administrator explicitly enables third-party requests in the plugin settings."
+msgstr "O Yamandu pode enviar dados a serviços de terceiros para gerar textos de posts e metadados de imagens, como títulos de imagem e textos alternativos para SEO e acessibilidade. Essas solicitações só são executadas depois que um administrador habilita explicitamente as solicitações a terceiros nas configurações do plugin."
+
+#: admin/class-admin.php
+msgid "Yamandu Image Generator"
+msgstr "Gerador de imagens do Yamandu"
+
+#: admin/class-admin.php
+msgid "Yamandu is currently paused for external requests."
+msgstr "O Yamandu está pausado para solicitações externas."
+
+#: admin/class-admin.php
+msgid "Yamandu requires a Google API key."
+msgstr "O Yamandu requer uma chave de API do Google."
+
+#: admin/class-settings.php
+msgid "Allow regular Generate actions to overwrite existing eligible fields. Regenerate actions always overwrite eligible fields."
+msgstr "Permite que ações comuns de Gerar sobrescrevam campos elegíveis existentes. Ações de Regenerar sempre sobrescrevem campos elegíveis."
+
+#: admin/class-admin.php admin/class-settings.php includes/class-core.php
+msgid "Alt text"
+msgstr "Texto alternativo"
+
+#: includes/class-core.php
+msgid "and"
+msgstr "e"
+
+#: admin/class-admin.php
+msgid "and enable third-party requests to use remote image analysis and metadata generation."
+msgstr "e habilite solicitações a terceiros para usar análise remota de imagens e geração de metadados."
+
+#: admin/class-settings.php
+msgid "API"
+msgstr "API"
+
+#: includes/class-ajax.php
+msgid "API client is not available."
+msgstr "O cliente de API não está disponível."
+
+#: admin/class-settings.php
+msgid "API key"
+msgstr "Chave de API"
+
+#: includes/class-api-client.php includes/class-generator.php
+msgid "API key is missing."
+msgstr "A chave de API está ausente."
+
+#: admin/class-admin.php includes/class-ajax.php includes/class-generator.php
+msgid "API key is not configured."
+msgstr "A chave de API não está configurada."
+
+#: admin/class-admin.php includes/class-ajax.php
+msgid "API key removed."
+msgstr "Chave de API removida."
+
+#: includes/class-ajax.php includes/class-api-client.php
+msgid "API key validated successfully."
+msgstr "Chave de API validada com sucesso."
+
+#: admin/class-admin.php
+msgid "API key validated."
+msgstr "Chave de API validada."
+
+#: admin/class-admin.php includes/class-ajax.php includes/class-api-client.php
+msgid "API key validation failed."
+msgstr "A validação da chave de API falhou."
+
+#: includes/class-core.php
+msgid "are Google services configured with your API key. Processing is subject to Google’s terms and privacy policy."
+msgstr "são serviços do Google configurados com a sua chave de API. O processamento está sujeito aos termos e à política de privacidade do Google."
+
+#: includes/class-generator.php
+msgid "Cause:"
+msgstr "Causa:"
+
+#: admin/class-settings.php
+msgid "Choose whether manual and Media Library bulk runs generate image titles, alt text, or both. Regenerate actions always replace eligible fields."
+msgstr "Escolha se as execuções manuais e em massa da Biblioteca de Mídia geram títulos de imagem, texto alternativo ou ambos. Ações de Regenerar sempre substituem campos elegíveis."
+
+#: admin/class-settings.php includes/class-core.php
+#: includes/class-core.php
+#: admin/class-settings.php
+msgid "Gemini API"
+msgstr "API Gemini"
+
+#: admin/class-settings.php
+msgid "Control whether the plugin may send data to configured third-party services and whether plugin data should be removed when uninstalling."
+msgstr "Controle se o plugin pode enviar dados a serviços de terceiros configurados e se os dados do plugin devem ser removidos na desinstalação."
+
+#: includes/class-generator.php
+msgid "Could not create the media library item."
+msgstr "Não foi possível criar o item na Biblioteca de Mídia."
+
+#: includes/class-generator.php
+msgid "Could not retrieve image URL."
+msgstr "Não foi possível obter a URL da imagem."
+
+#: includes/class-generator.php
+msgid "Could not save the generated image."
+msgstr "Não foi possível salvar a imagem gerada."
+
+#: admin/class-settings.php
+msgid "Create an"
+msgstr "Crie uma"
+
+#: admin/class-settings.php
+msgid "Data removal on uninstall"
+msgstr "Remoção de dados na desinstalação"
+
+#: admin/class-settings.php
+msgid "Delete free plugin settings and cached plugin data when the plugin is uninstalled."
+msgstr "Exclua as configurações do plugin gratuito e os dados em cache quando o plugin for desinstalado."
+
+#: includes/class-core.php
+msgid "Derived signals produced during analysis (for example: labels, detected text/OCR output, web entities, and logo detection results), which may be included in the prompt used to generate metadata."
+msgstr "Sinais derivados produzidos durante a análise (por exemplo: rótulos, texto detectado/saída de OCR, entidades da web e resultados de detecção de logotipo), que podem ser incluídos no prompt usado para gerar metadados."
+
+#: admin/class-admin.php
+msgid "Describe a new image and save the generated file directly to the Media Library."
+msgstr "Descreva uma nova imagem e salve o arquivo gerado diretamente na Biblioteca de Mídia."
+
+#: admin/class-admin.php
+msgid "Describe the image you want to create."
+msgstr "Descreva a imagem que deseja criar."
+
+#: admin/class-settings.php
+msgid "Disabled by default. When unchecked, uninstall preserves the free plugin data."
+msgstr "Desativado por padrão. Quando desmarcado, a desinstalação preserva os dados do plugin gratuito."
+
+#: includes/class-generator.php
+msgid "Empty model output."
+msgstr "Saída do modelo vazia."
+
+#: admin/class-settings.php
+msgid "Enable the"
+msgstr "Habilite a"
+
+#: admin/class-admin.php includes/class-ajax.php
+msgid "Enter an API key to validate it."
+msgstr "Insira uma chave de API para validá-la."
+
+#: admin/class-admin.php
+msgid "Enter an image prompt first."
+msgstr "Insira primeiro um prompt de imagem."
+
+#: admin/class-admin.php
+msgid "Error"
+msgstr "Erro"
+
+#: admin/class-admin.php
+msgid "Error:"
+msgstr "Erro:"
+
+#: includes/class-core.php
+msgid "Existing attachment metadata (such as title and alt text) when you regenerate content for an attachment."
+msgstr "Metadados existentes do anexo (como título e texto alternativo) quando você regenera conteúdo para um anexo."
+
+#: includes/class-generator.php
+msgid "Failed to update attachment post fields."
+msgstr "Falha ao atualizar os campos de post do anexo."
+
+#: admin/class-settings.php
+msgid "Fields to generate"
+msgstr "Campos a gerar"
+
+#: admin/class-settings.php
+msgid "Follow the steps below to configure a Gemini API key and enable the Gemini API in Google Cloud."
+msgstr "Siga as etapas abaixo para configurar uma chave da API Gemini e habilitar a API Gemini no Google Cloud."
+
+#: admin/class-settings.php
+msgid "Gemini"
+msgstr "Gemini"
+
+#: includes/class-generator.php
+msgid "Gemini did not return valid JSON for metadata."
+msgstr "O Gemini não retornou JSON válido para os metadados."
+
+#: admin/class-settings.php
+msgid "Gemini model"
+msgstr "Modelo Gemini"
+
+#: includes/class-generator.php
+msgid "Gemini returned an empty response."
+msgstr "O Gemini retornou uma resposta vazia."
+
+#: includes/class-generator.php
+msgid "Gemini returned no text output."
+msgstr "O Gemini não retornou saída de texto."
+
+#: includes/class-generator.php
+msgid "Gemini returned placeholder metadata. Check logs and site language."
+msgstr "O Gemini retornou metadados provisórios. Verifique os logs e o idioma do site."
+
+#: includes/class-generator.php
+msgid "Gemini truncated output (MAX_TOKENS)."
+msgstr "O Gemini truncou a saída (MAX_TOKENS)."
+
+#: admin/class-admin.php
+msgid "Generate image with AI"
+msgstr "Gerar imagem com IA"
+
+#: admin/class-admin.php
+msgid "Generate metadata with AI"
+msgstr "Gerar metadados com IA"
+
+#: admin/class-admin.php
+msgid "Generate title and alt text for this image using Gemini image understanding."
+msgstr "Gere título e texto alternativo para esta imagem usando compreensão de imagem do Gemini."
+
+#: admin/class-admin.php
+msgid "Generate with AI"
+msgstr "Gerar com IA"
+
+#: admin/class-admin.php
+msgid "Generated"
+msgstr "Gerado"
+
+#: includes/class-core.php
+msgid "Generated metadata is stored in your WordPress database as attachment fields such as the post title and the image alt text meta."
+msgstr "Os metadados gerados são armazenados no banco de dados do WordPress como campos de anexo, como o título do post e o meta de texto alternativo da imagem."
+
+#: admin/class-admin.php
+msgid "Generating..."
+msgstr "Gerando..."
+
+#: admin/class-admin.php includes/class-ajax.php
+msgid "Generator is not available."
+msgstr "O gerador não está disponível."
+
+#: admin/class-admin.php
+msgid "Go to"
+msgstr "Ir para"
+
+#: admin/class-settings.php
+msgid "Google API key"
+msgstr "Chave de API do Google"
+
+#: admin/class-settings.php
+msgid "Google Cloud Console"
+msgstr "Console do Google Cloud"
+
+#: includes/class-core.php
+msgid "Google Privacy Policy"
+msgstr "Política de Privacidade do Google"
+
+#: admin/class-settings.php
+msgid "I understand that selected images and related metadata may be sent to configured third-party services and I want to enable these requests."
+msgstr "Entendo que as imagens selecionadas e os metadados relacionados podem ser enviados a serviços de terceiros configurados e quero habilitar essas solicitações."
+
+#: includes/class-api-client.php
+msgid "Image content is missing."
+msgstr "O conteúdo da imagem está ausente."
+
+#: includes/class-core.php
+msgid "Image file content for attachments you choose to process manually."
+msgstr "Conteúdo do arquivo de imagem dos anexos que você escolhe processar manualmente."
+
+#: admin/class-admin.php
+msgid "Image generated"
+msgstr "Imagem gerada"
+
+#: admin/class-settings.php
+msgid "Image generation model"
+msgstr "Modelo de geração de imagem"
+
+#: includes/class-ajax.php includes/class-generator.php
+msgid "Image generator is not available."
+msgstr "O gerador de imagem não está disponível."
+
+#: admin/class-admin.php
+msgid "Image processed successfully."
+msgstr "Imagem processada com sucesso."
+
+#: admin/class-admin.php
+msgid "image processed successfully."
+msgstr "imagem processada com sucesso."
+
+#: admin/class-admin.php
+msgid "Image prompt"
+msgstr "Prompt de imagem"
+
+#: includes/class-ajax.php includes/class-api-client.php includes/class-generator.php
+msgid "Image prompt is missing."
+msgstr "O prompt de imagem está ausente."
+
+#: admin/class-settings.php
+msgid "Imagen 4"
+msgstr "Imagen 4"
+
+#: includes/class-core.php
+msgid "Images and extracted text may contain personal data. By enabling and using this plugin, you confirm you have the appropriate rights and lawful basis to process and send this data to third parties (for example under GDPR/UK GDPR, CCPA/CPRA, LGPD, and similar laws). You are responsible for updating your site privacy policy and obtaining any required consents."
+msgstr "Imagens e textos extraídos podem conter dados pessoais. Ao habilitar e usar este plugin, você confirma que possui os direitos apropriados e a base legal para processar e enviar esses dados a terceiros (por exemplo, conforme GDPR/UK GDPR, CCPA/CPRA, LGPD e leis semelhantes). Você é responsável por atualizar a política de privacidade do site e obter os consentimentos necessários."
+
+#: admin/class-admin.php
+msgid "images processed successfully."
+msgstr "imagens processadas com sucesso."
+
+#: admin/class-settings.php
+msgid "in APIs & Services > Credentials and restrict it to the Gemini API when possible."
+msgstr "em APIs e Serviços > Credenciais e restrinja-a à API Gemini quando possível."
+
+#: admin/class-settings.php
+msgid "In the"
+msgstr "No"
+
+#: includes/class-ajax.php
+msgid "Invalid attachment ID."
+msgstr "ID de anexo inválido."
+
+#: includes/class-generator.php
+msgid "Invalid Gemini API response."
+msgstr "Resposta inválida da API Gemini."
+
+#: includes/class-ajax.php
+msgid "Invalid image attachment."
+msgstr "Anexo de imagem inválido."
+
+#: includes/class-ajax.php
+msgid "Invalid nonce."
+msgstr "Nonce inválido."
+
+#: includes/class-generator.php
+msgid "Invalid or empty visual analysis response."
+msgstr "Resposta de análise visual inválida ou vazia."
+
+#: admin/class-admin.php
+msgid "item could not be processed."
+msgstr "item não pôde ser processado."
+
+#: admin/class-admin.php
+msgid "items could not be processed."
+msgstr "itens não puderam ser processados."
+
+#: admin/class-admin.php
+msgid "Last error:"
+msgstr "Último erro:"
+
+#: includes/class-core.php
+msgid "Learn more:"
+msgstr "Saiba mais:"
+
+#: admin/class-settings.php
+msgid "Manual generation"
+msgstr "Geração manual"
+
+#: includes/class-generator.php
+msgid "Missing Gemini API key."
+msgstr "Chave da API Gemini ausente."
+
+#: admin/class-settings.php
+msgid "Gemini 2.5 Flash Image (Nano Banana)"
+msgstr "Gemini 2.5 Flash Image (Nano Banana)"
+
+#: admin/class-admin.php
+msgid "No changes"
+msgstr "Sem alterações"
+
+#: admin/class-admin.php
+msgid "No changes were made (fields already filled, overwrite disabled, or nothing eligible)."
+msgstr "Nenhuma alteração foi feita (campos já preenchidos, sobrescrita desativada ou nada elegível)."
+
+#: includes/class-generator.php
+msgid "No Gemini models available."
+msgstr "Nenhum modelo Gemini disponível."
+
+#: admin/class-admin.php
+msgid "No selected images could be processed."
+msgstr "Nenhuma imagem selecionada pôde ser processada."
+
+#: admin/class-admin.php admin/class-settings.php
+msgid "Not validated"
+msgstr "Não validada"
+
+#: admin/class-admin.php
+msgid "One or more selected items were not editable images."
+msgstr "Um ou mais itens selecionados não eram imagens editáveis."
+
+#: admin/class-admin.php
+msgid "Open Yamandu settings"
+msgstr "Abrir configurações do Yamandu"
+
+#: admin/class-admin.php
+msgid "Open generated image"
+msgstr "Abrir imagem gerada"
+
+#: admin/class-settings.php
+msgid "Overwrite behavior"
+msgstr "Comportamento de sobrescrita"
+
+#: admin/class-settings.php
+msgid "Paste the key here, enable third-party requests below, click “Validate API Key”, choose the Gemini model, and save changes."
+msgstr "Cole a chave aqui, habilite as solicitações a terceiros abaixo, clique em “Validar chave de API”, escolha o modelo Gemini e salve as alterações."
+
+#: admin/class-settings.php
+msgid "Privacy and data handling"
+msgstr "Privacidade e tratamento de dados"
+
+#: includes/class-core.php
+msgid "Privacy considerations and compliance"
+msgstr "Considerações de privacidade e conformidade"
+
+#: admin/class-admin.php
+msgid "Regenerate metadata with AI"
+msgstr "Regenerar metadados com IA"
+
+#: admin/class-admin.php
+msgid "Regenerate with AI"
+msgstr "Regenerar com IA"
+
+#: includes/class-api-client.php
+msgid "Remote request failed."
+msgstr "A solicitação remota falhou."
+
+#: includes/class-api-client.php
+msgid "Remote service returned an invalid JSON response."
+msgstr "O serviço remoto retornou uma resposta JSON inválida."
+
+#: admin/class-admin.php admin/class-settings.php
+msgid "Remove key"
+msgstr "Remover chave"
+
+#: admin/class-admin.php
+msgid "Removing..."
+msgstr "Removendo..."
+
+#: admin/class-settings.php
+msgid "Required for API validation and metadata generation."
+msgstr "Necessário para validação da API e geração de metadados."
+
+#: admin/class-settings.php
+msgid "Save changes"
+msgstr "Salvar alterações"
+
+#: admin/class-settings.php
+msgid "select (or create) a project."
+msgstr "selecione (ou crie) um projeto."
+
+#: admin/class-admin.php
+msgid "Settings"
+msgstr "Configurações"
+
+#: admin/class-admin.php
+msgid "Settings page is not available."
+msgstr "A página de configurações não está disponível."
+
+#: admin/class-admin.php
+msgid "Settings → Yamandu"
+msgstr "Configurações → Yamandu"
+
+#: includes/class-core.php
+msgid "Site language/locale and plugin settings relevant to generation, such as the selected model."
+msgstr "Idioma/localidade do site e configurações do plugin relevantes para a geração, como o modelo selecionado."
+
+#: includes/class-core.php
+msgid "The data is sent to analyze images and generate meaningful metadata to improve accessibility (alt text) and SEO (title and alt text)."
+msgstr "Os dados são enviados para analisar imagens e gerar metadados úteis para melhorar a acessibilidade (texto alternativo) e SEO (título e texto alternativo)."
+
+#: includes/class-generator.php
+msgid "The generated image data is invalid."
+msgstr "Os dados da imagem gerada são inválidos."
+
+#: includes/class-core.php
+msgid "The plugin may cache the list of available Gemini models using WordPress transients to improve performance."
+msgstr "O plugin pode armazenar em cache a lista de modelos Gemini disponíveis usando transients do WordPress para melhorar o desempenho."
+
+#: includes/class-core.php
+msgid "The plugin stores whether third-party requests are enabled and whether plugin data should be deleted on uninstall."
+msgstr "O plugin armazena se as solicitações a terceiros estão habilitadas e se os dados do plugin devem ser excluídos na desinstalação."
+
+#: includes/class-core.php
+msgid "The plugin stores your API key and related settings in the WordPress options table to authenticate requests to third-party APIs."
+msgstr "O plugin armazena sua chave de API e configurações relacionadas na tabela de opções do WordPress para autenticar solicitações a APIs de terceiros."
+
+#: includes/class-generator.php
+msgid "The provided ID is not an attachment."
+msgstr "O ID informado não é um anexo."
+
+#: includes/class-generator.php
+msgid "The provided ID is not an image."
+msgstr "O ID informado não é uma imagem."
+
+#: includes/class-api-client.php
+msgid "The remote service did not return an image."
+msgstr "O serviço remoto não retornou uma imagem."
+
+#: includes/class-ajax.php
+msgid "The selected attachment is not an editable image."
+msgstr "O anexo selecionado não é uma imagem editável."
+
+#: includes/class-ajax.php
+msgid "The selected attachment is not an image."
+msgstr "O anexo selecionado não é uma imagem."
+
+#: admin/class-settings.php
+msgid "Third-party requests"
+msgstr "Solicitações a terceiros"
+
+#: admin/class-settings.php
+msgid "Third-party requests are currently disabled. API validation and image metadata generation remain unavailable until you enable consent below and save the settings."
+msgstr "As solicitações a terceiros estão desativadas. A validação da API e a geração de metadados de imagem permanecem indisponíveis até que você habilite o consentimento abaixo e salve as configurações."
+
+#: admin/class-admin.php includes/class-ajax.php includes/class-api-client.php includes/class-generator.php
+msgid "Third-party requests are disabled. Enable consent in the plugin settings to continue."
+msgstr "As solicitações a terceiros estão desativadas. Habilite o consentimento nas configurações do plugin para continuar."
+
+#: admin/class-admin.php
+msgid "This attachment is not an image."
+msgstr "Este anexo não é uma imagem."
+
+#: admin/class-admin.php admin/class-settings.php includes/class-core.php
+msgid "Title"
+msgstr "Título"
+
+#: admin/class-admin.php
+msgid "to add your key."
+msgstr "para adicionar sua chave."
+
+#: admin/class-admin.php
+msgid "Unknown error."
+msgstr "Erro desconhecido."
+
+#: admin/class-settings.php
+msgid "Used only when creating new images from the Media Library."
+msgstr "Usado apenas ao criar novas imagens pela Biblioteca de Mídia."
+
+#: admin/class-admin.php admin/class-settings.php
+msgid "Validate API Key"
+msgstr "Validar chave de API"
+
+#: admin/class-admin.php admin/class-settings.php
+msgid "Validated"
+msgstr "Validada"
+
+#: admin/class-admin.php
+msgid "Validating..."
+msgstr "Validando..."
+
+#: includes/class-core.php
+msgid "What data is sent"
+msgstr "Quais dados são enviados"
+
+#: includes/class-core.php
+msgid "What is stored on your site"
+msgstr "O que é armazenado no seu site"
+
+#: includes/class-core.php
+msgid "Where the data is sent"
+msgstr "Para onde os dados são enviados"
+
+#: includes/class-core.php
+msgid "Why the data is sent"
+msgstr "Por que os dados são enviados"
+
+#: admin/class-settings.php
+msgid "You do not have permission to access this page."
+msgstr "Você não tem permissão para acessar esta página."
+
+#: includes/class-ajax.php
+msgid "You do not have permission to edit this attachment."
+msgstr "Você não tem permissão para editar este anexo."
+
+#: admin/class-admin.php includes/class-ajax.php
+msgid "You do not have permission to perform this action."
+msgstr "Você não tem permissão para executar esta ação."
+
+#: admin/class-admin.php
+msgid "Yamandu Text Generator"
+msgstr "Gerador de texto do Yamandu"
+
+#: admin/class-admin.php
+msgid "Text prompt"
+msgstr "Prompt de texto"
+
+#: admin/class-admin.php
+msgid "Describe the text you want to create for this post."
+msgstr "Descreva o texto que deseja criar para este post."
+
+#: admin/class-admin.php
+msgid "Generate text with AI"
+msgstr "Gerar texto com IA"
+
+#: admin/class-admin.php
+msgid "Enter a text prompt first."
+msgstr "Insira primeiro um prompt de texto."
+
+#: admin/class-admin.php
+msgid "Text generated"
+msgstr "Texto gerado"
+
+#: admin/class-admin.php
+msgid "Insert into editor"
+msgstr "Inserir no editor"
+
+#: admin/class-admin.php
+msgid "Replace selection"
+msgstr "Substituir seleção"
+
+#: admin/class-admin.php
+msgid "Copy text"
+msgstr "Copiar texto"
+
+#: admin/class-admin.php
+msgid "Copied"
+msgstr "Copiado"
+
+#: admin/class-admin.php
+msgid "Could not find the post editor."
+msgstr "Não foi possível encontrar o editor do post."
+
+#: includes/class-generator.php
+msgid "Gemini truncated output. Try a narrower prompt."
+msgstr "O Gemini truncou a saída. Tente um prompt mais específico."
+
+#: includes/class-core.php
+msgid "Text prompts and optional selected post text when you use the post editor text generator."
+msgstr "Prompts de texto e, opcionalmente, o texto selecionado do post quando você usa o gerador de texto no editor."
+
+#: includes/class-core.php
+msgid "Generated post text is inserted only when an editor chooses to insert or replace content in the post editor."
+msgstr "O texto gerado para o post só é inserido quando um editor escolhe inserir ou substituir conteúdo no editor do post."
+
+#: admin/class-settings.php
+msgid "A Gemini API key can be restricted to the Gemini API. External requests stay disabled until you enable consent below."
+msgstr "Uma chave da API Gemini pode ser restrita à API Gemini. As solicitações externas permanecem desativadas até que você habilite o consentimento abaixo."
+
+msgid "Yamandu is becoming part of your WordPress workflow."
+msgstr "O Yamandu está se tornando parte do seu fluxo de trabalho no WordPress."
+
+msgid "If it has been useful, please share an honest review on WordPress.org. Public feedback helps other site owners decide whether Yamandu fits their publishing routine, and it helps us keep improving the plugin responsibly."
+msgstr "Se ele tem sido útil, compartilhe uma avaliação honesta no WordPress.org. O feedback público ajuda outros proprietários de sites a decidir se o Yamandu se encaixa na rotina de publicação deles e nos ajuda a continuar melhorando o plugin com responsabilidade."
+
+msgid "Share feedback on WordPress.org"
+msgstr "Compartilhar feedback no WordPress.org"
+
+msgid "Not now"
+msgstr "Agora não"
+
+msgid "Could not prepare the generated image for WebP conversion."
+msgstr "Não foi possível preparar a imagem gerada para conversão em WebP."
+
+msgid "Upload directory is not available."
+msgstr "O diretório de uploads não está disponível."
+
+msgid "The server could not prepare the generated image as WebP."
+msgstr "O servidor não conseguiu preparar a imagem gerada como WebP."
+
+msgid "The server could not save the generated image as WebP."
+msgstr "O servidor não conseguiu salvar a imagem gerada como WebP."
+
+msgid "The generated WebP image could not be found after conversion."
+msgstr "A imagem WebP gerada não foi encontrada após a conversão."
+
+#: plugin-header
+msgid "Yamandu Native AI Content Creator"
+msgstr "Yamandu Criador Nativo de Conteúdos com IA"
+
+#: plugin-header
+msgid "Generate images, title and alt text with AI to improve media metadata, SEO, and accessibility."
+msgstr "Gere imagens, títulos e textos alternativos com IA para melhorar metadados de multimédia, SEO e acessibilidade."
+

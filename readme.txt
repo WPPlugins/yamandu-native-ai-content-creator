@@ -4,7 +4,7 @@ Tags: ai content, ai writer, image generator, alt text, openai
 Requires at least: 5.8
 Tested up to: 7.0
 Requires PHP: 7.4
-Stable tag: 1.1.1
+Stable tag: 1.1.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -16,7 +16,7 @@ Yamandu Native AI Content Creator adds practical AI writing, image generation, i
 
 Use Yamandu to generate post text in the editor, create images from prompts, improve image alt text for accessibility and image SEO, and organize media with useful attachment titles. The plugin works inside familiar WordPress screens: Gutenberg, Classic Editor, the Media Library, attachment edit screens, row actions, bulk actions, and the Yamandu settings page.
 
-Yamandu 1.1.1 supports the WordPress AI Client and Connectors when available. That means compatible sites can use AI providers configured in `Settings -> Connectors`, including Google/Gemini and OpenAI through their connector integrations. For older WordPress environments or sites not using connectors, the legacy direct Gemini API integration remains available as a fallback.
+Yamandu 1.1.2 supports the WordPress AI Client and Connectors when available. That means compatible sites can use AI providers configured in `Settings -> Connectors`, including Google/Gemini and OpenAI through their connector integrations. For older WordPress environments or sites not using connectors, the legacy direct Gemini API integration remains available as a fallback.
 
 = AI content creation inside WordPress =
 
@@ -159,12 +159,10 @@ By default, uninstall preserves plugin data. Administrators can enable data remo
 
 == Changelog ==
 
-= 1.1.1 =
-* Stabilized connector error handling without removing previously supported models.
-* Manual model selections now stay strict as Yamandu only tries alternate connector models when Automatic recommended is selected.
-* Added clearer guidance for connector authentication errors and restored visible legacy Gemini fallback settings for troubleshooting.
+= 1.1.2 =
+* Added packaged translation files and refreshed translation templates.
 
-= 1.1.0 =
+= 1.1.1 =
 * Added WordPress AI Client and Connectors support as the preferred integration path when available.
 * Added connector-based model preferences for editorial text, titles, excerpts, image metadata, and image generation.
 * Added connector-compatible support for Google AI Studio and OpenAI providers while preserving the legacy Gemini API fallback.

@@ -1004,12 +1004,12 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
             }
         
             if ( is_wp_error( $models ) ) {
-                return $selected ?: 'gemini-3.5-flash';
+                return $selected ?: 'gemini-3.7-flash';
             }
         
             $best = $this->pick_preferred_gemini_model( $models );
             if ( is_wp_error( $best ) ) {
-                return $selected ?: 'gemini-3.5-flash';
+                return $selected ?: 'gemini-3.7-flash';
             }
         
             set_transient( $t_key, $best, 6 * HOUR_IN_SECONDS );
@@ -1030,7 +1030,7 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
                 }
             }
 
-            return array( 'gemini-3.5-flash', 'gemini-3.1-pro-preview', 'gemini-3-flash-preview', 'gemini-2.5-pro', 'gemini-2.5-flash' );
+            return array( 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite' );
         }
 
         private function pick_preferred_gemini_model( $models ) {
@@ -1041,11 +1041,11 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
             $models = array_values( array_filter( array_map( 'strval', $models ) ) );
 
             $priority = array(
+                'gemini-3.7-flash',
+                'gemini-3.6-flash',
                 'gemini-3.5-flash',
-                'gemini-3.1-pro-preview',
-                'gemini-3-flash-preview',
-                'gemini-2.5-pro',
-                'gemini-2.5-flash',
+                'gemini-3.5-flash-lite',
+                'gemini-3.1-flash-lite',
             );
 
             foreach ( $priority as $p ) {
@@ -1280,6 +1280,9 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
             }
 
             $options = is_array( $options ) ? $options : array();
+            $context = is_array( $context ) ? $context : array();
+            $context['prompt'] = $prompt;
+            $context['source_attachment_id'] = absint( $source_attachment_id );
 
             if ( ! $this->third_party_requests_enabled( $options ) ) {
                 return $this->third_party_requests_disabled_error();
@@ -1496,7 +1499,7 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
             return strlen( $text ) > $max_chars ? substr( $text, -1 * $max_chars ) : $text;
         }
 
-        public function generate_image_attachment( $prompt, $options = array(), $source_attachment_id = 0 ) {
+        public function generate_image_attachment( $prompt, $options = array(), $source_attachment_id = 0, $context = array() ) {
             $prompt = is_string( $prompt ) ? trim( wp_strip_all_tags( $prompt ) ) : '';
             $prompt = preg_replace( '/\s+/', ' ', $prompt );
             $prompt = is_string( $prompt ) ? trim( $prompt ) : '';
@@ -1561,7 +1564,7 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
                 return new WP_Error( 'yamandu_invalid_generated_image', __( 'The generated image data is invalid.', 'yamandu-native-ai-content-creator' ) );
             }
 
-            $webp = $this->save_generated_image_as_webp( $binary, $mime );
+            $webp = $this->save_generated_image_as_webp( $binary, $mime, $context );
             if ( is_wp_error( $webp ) ) {
                 return $webp;
             }
@@ -1628,7 +1631,7 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
         }
 
 
-        private function save_generated_image_as_webp( $binary, $mime ) {
+        private function save_generated_image_as_webp( $binary, $mime, $context = array() ) {
             $mime = $this->normalize_generated_image_mime( $mime );
             $source_extension = $this->generated_image_extension( $mime );
             $source_filename = sanitize_file_name( 'yamandu-source-' . gmdate( 'Ymd-His' ) . '-' . wp_generate_password( 6, false, false ) . '.' . $source_extension );
@@ -1649,8 +1652,17 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
                 return new WP_Error( 'yamandu_generated_image_upload_failed', ! empty( $uploads['error'] ) ? (string) $uploads['error'] : __( 'Upload directory is not available.', 'yamandu-native-ai-content-creator' ) );
             }
 
-            $webp_filename = sanitize_file_name( 'yamandu-generated-' . gmdate( 'Ymd-His' ) . '-' . wp_generate_password( 6, false, false ) . '.webp' );
-            $webp_filename = wp_unique_filename( $uploads['path'], $webp_filename );
+            $default_webp_filename = sanitize_file_name( 'yamandu-generated-' . gmdate( 'Ymd-His' ) . '-' . wp_generate_password( 6, false, false ) . '.webp' );
+            $context = is_array( $context ) ? $context : array();
+            $filtered_webp_filename = apply_filters( 'yamandu_generated_image_filename', $default_webp_filename, $context, $this );
+            $filtered_webp_filename = is_string( $filtered_webp_filename ) ? basename( $filtered_webp_filename ) : '';
+            $filtered_webp_basename = sanitize_file_name( pathinfo( $filtered_webp_filename, PATHINFO_FILENAME ) );
+
+            if ( $filtered_webp_basename === '' ) {
+                $filtered_webp_basename = sanitize_file_name( pathinfo( $default_webp_filename, PATHINFO_FILENAME ) );
+            }
+
+            $webp_filename = wp_unique_filename( $uploads['path'], $filtered_webp_basename . '.webp' );
             $webp_file = path_join( $uploads['path'], $webp_filename );
 
             $editor = wp_get_image_editor( $source_file );

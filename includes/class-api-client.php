@@ -63,7 +63,7 @@ if ( ! class_exists( 'YAMANDU_API_Client' ) ) {
             $model = $this->get_option_value( 'model', '' );
             $model = is_string( $model ) ? trim( $model ) : '';
             if ( $model === '' ) {
-                $model = 'gemini-3.5-flash';
+                $model = 'gemini-3.7-flash';
             }
             if ( is_object( $this->utils ) && method_exists( $this->utils, 'sanitize_model' ) ) {
                 $model = $this->utils->sanitize_model( $model );
@@ -303,7 +303,7 @@ if ( ! class_exists( 'YAMANDU_API_Client' ) ) {
                 return new WP_Error( 'yamandu_missing_image_prompt', __( 'Image prompt is missing.', 'yamandu-native-ai-content-creator' ) );
             }
 
-            $model = 'gemini-2.5-flash-image';
+            $model = 'gemini-3.1-flash-image';
             if ( is_array( $args ) && array_key_exists( 'model', $args ) ) {
                 $m = is_string( $args['model'] ) ? trim( $args['model'] ) : '';
                 if ( $m !== '' ) {
@@ -322,7 +322,9 @@ if ( ! class_exists( 'YAMANDU_API_Client' ) ) {
                 'aspectRatio' => '16:9',
             );
 
-            if ( $model !== 'gemini-2.5-flash-image' ) {
+            if ( $model === 'gemini-3.1-flash-lite-image' ) {
+                $image_config['imageSize'] = '1K';
+            } elseif ( $model !== 'gemini-2.5-flash-image' ) {
                 $image_config['imageSize'] = '2K';
             }
 
@@ -403,15 +405,13 @@ if ( ! class_exists( 'YAMANDU_API_Client' ) ) {
             }
 
             $allowed = array(
-                'gemini-2.5-flash-image',
                 'gemini-3.1-flash-image',
+                'gemini-3.1-flash-lite-image',
                 'gemini-3-pro-image',
-                'imagen-4.0-generate-001',
-                'imagen-4.0-fast-generate-001',
-                'imagen-4.0-ultra-generate-001',
+                'gemini-2.5-flash-image',
             );
 
-            return in_array( $model, $allowed, true ) ? $model : 'gemini-2.5-flash-image';
+            return in_array( $model, $allowed, true ) ? $model : 'gemini-3.1-flash-image';
         }
 
         private function is_imagen_generation_model( $model ) {
@@ -629,7 +629,11 @@ if ( ! class_exists( 'YAMANDU_API_Client' ) ) {
 
         private function allowed_gemini_text_models() {
             return array(
+                'gemini-3.7-flash',
+                'gemini-3.6-flash',
                 'gemini-3.5-flash',
+                'gemini-3.5-flash-lite',
+                'gemini-3.1-flash-lite',
                 'gemini-3.1-pro-preview',
                 'gemini-3-flash-preview',
                 'gemini-2.5-pro',

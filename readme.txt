@@ -2,13 +2,13 @@
 Contributors: redepiabanha
 Tags: ai content, ai writer, image generator, alt text, openai
 Requires at least: 5.8
-Tested up to: 7.0
+Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.1.2
+Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-AI writer, image generator, and alt text generator for WordPress with Gemini, OpenAI, Media Library workflows, SEO and accessibility.
+AI writer, image generator, and alt text generator for WordPress with Gemini, OpenAI, Claude, Media Library workflows, SEO and accessibility.
 
 == Description ==
 
@@ -16,7 +16,7 @@ Yamandu Native AI Content Creator adds practical AI writing, image generation, i
 
 Use Yamandu to generate post text in the editor, create images from prompts, improve image alt text for accessibility and image SEO, and organize media with useful attachment titles. The plugin works inside familiar WordPress screens: Gutenberg, Classic Editor, the Media Library, attachment edit screens, row actions, bulk actions, and the Yamandu settings page.
 
-Yamandu 1.1.2 supports the WordPress AI Client and Connectors when available. That means compatible sites can use AI providers configured in `Settings -> Connectors`, including Google/Gemini and OpenAI through their connector integrations. For older WordPress environments or sites not using connectors, the legacy direct Gemini API integration remains available as a fallback.
+Yamandu supports the WordPress AI Client and Connectors when available. Compatible WordPress installations from 7.0 on can use providers configured in `Settings -> Connectors`, including Google/Gemini, OpenAI, and Anthropic/Claude through their connector integrations. For older WordPress environments or sites not using connectors, the legacy direct Gemini API integration remains available as a fallback.
 
 = AI content creation inside WordPress =
 
@@ -53,10 +53,11 @@ Core advantages:
 
 When WordPress AI Client and Connectors are available, Yamandu can use compatible providers configured in WordPress:
 
-* Gemini for text generation and image understanding.
-* Google Imagen and Nano Banana image models for image generation.
+* Google Gemini models for text generation and image understanding.
+* Google Nano Banana image models for image generation.
 * OpenAI GPT models for text generation and image understanding when available through Connectors.
-* OpenAI image models for image generation when available through Connectors.
+* OpenAI GPT Image models for image generation when available through Connectors.
+* Anthropic Claude models for text generation and image understanding when available through the WordPress Anthropic connector.
 
 When Connectors are not available or not configured, Yamandu can continue using the legacy direct Gemini API integration configured in `Settings -> Yamandu`.
 
@@ -71,6 +72,8 @@ Yamandu lets administrators choose model preferences for the main generation tas
 * Image generation model.
 
 The available options depend on the providers connected in WordPress. If a compatible model is not selected, Yamandu can use the automatic recommended option.
+
+Version 1.2.0 refreshes the curated production model list against the provider documentation current for August 2026. It prioritizes current stable Gemini Flash models, GPT-5.6 Sol/Terra/Luna, GPT Image 2, and current Claude Fable/Opus/Sonnet/Haiku models. Deprecated Imagen 4 endpoints are no longer offered.
 
 = Built for control =
 
@@ -104,6 +107,9 @@ Services that may be used depending on configuration:
 * OpenAI API, when configured through WordPress Connectors: https://platform.openai.com/docs
 * OpenAI Terms of Use: https://openai.com/policies/terms-of-use
 * OpenAI Privacy Policy: https://openai.com/policies/privacy-policy
+* Anthropic Claude API, when configured through the WordPress Anthropic connector: https://docs.anthropic.com/
+* Anthropic Commercial Terms: https://www.anthropic.com/legal/commercial-terms
+* Anthropic Privacy Policy: https://www.anthropic.com/legal/privacy
 
 When Yamandu uses WordPress AI Client and Connectors, provider credentials are managed by WordPress and the corresponding connector/provider plugin. When Yamandu uses the legacy fallback, the Gemini API key is entered directly in `Settings -> Yamandu`.
 
@@ -149,6 +155,10 @@ Yes, when OpenAI is available through WordPress AI Client and Connectors. Yamand
 
 Yes. Yamandu supports Google AI Studio API for Gemini through WordPress Connectors when available and also keeps the legacy direct Gemini API fallback.
 
+= Does Yamandu support Claude? =
+
+Yes. On WordPress installations with AI Client and Connectors support, configure the official Anthropic provider/connector in `Settings -> Connectors`. Yamandu can then use compatible Claude models for writing and image-understanding tasks. Claude is not offered as an image-output model because the supported Claude models return text rather than generated image files.
+
 = Does Yamandu replace a full SEO plugin? =
 
 No. Yamandu focuses on AI-assisted content creation, image generation, image titles, and alt text. It is designed to complement SEO plugins rather than replace broader SEO, schema, analytics, or technical optimization tools.
@@ -158,6 +168,13 @@ No. Yamandu focuses on AI-assisted content creation, image generation, image tit
 By default, uninstall preserves plugin data. Administrators can enable data removal on uninstall in the settings page.
 
 == Changelog ==
+
+= 1.2.0 =
+* Added Anthropic/Claude support through the native WordPress AI Client and Anthropic connector.
+* Added provider compatibility handling for Claude models that do not accept non-default sampling temperature.
+* Refreshed OpenAI connector choices to GPT-5.6 Sol, GPT-5.6 Terra, GPT-5.6 Luna, and GPT Image 2.
+* Refreshed Google Gemini models to current production endpoints, including Gemini 3.7 Flash and Nano Banana 2 / Nano Banana 2 Lite.
+* Removed retired Imagen 4 endpoint IDs and migrated the legacy image-generation default to Gemini 3.1 Flash Image.
 
 = 1.1.2 =
 * Added packaged translation files and refreshed translation templates.
@@ -174,7 +191,6 @@ By default, uninstall preserves plugin data. Administrators can enable data remo
 * Improved compatibility behavior when Yamandu Pro is active.
 
 = 1.0.2 =
-* Certified compatibility metadata for WordPress 7.0.
 * Saved AI-generated images as WebP files in the Media Library without changing the image prompt sent to the AI provider.
 * Improved Classic Editor and Gutenberg reliability for text generation, image prompt generation, and long-running AI requests.
 * Added a WordPress.org-friendly request for honest feedback after real plugin use.

@@ -204,7 +204,7 @@ if ( ! class_exists( 'YAMANDU_Settings' ) ) {
             $new['model'] = isset( $input['model'] ) ? (string) $input['model'] : ( isset( $old['model'] ) ? (string) $old['model'] : '' );
             $new['model'] = $this->sanitize_model( $new['model'] );
             if ( $new['model'] === '' ) {
-                $new['model'] = 'gemini-3.5-flash';
+                $new['model'] = 'gemini-3.7-flash';
             }
 
             $new['image_generation_model'] = isset( $input['image_generation_model'] ) ? (string) $input['image_generation_model'] : ( isset( $old['image_generation_model'] ) ? (string) $old['image_generation_model'] : '' );
@@ -458,10 +458,10 @@ if ( ! class_exists( 'YAMANDU_Settings' ) ) {
 
         public function render_field_model() {
             $opts  = $this->options();
-            $model = isset( $opts['model'] ) ? (string) $opts['model'] : 'gemini-3.5-flash';
+            $model = isset( $opts['model'] ) ? (string) $opts['model'] : 'gemini-3.7-flash';
             $model = $this->sanitize_model( $model );
             if ( $model === '' ) {
-                $model = 'gemini-3.5-flash';
+                $model = 'gemini-3.7-flash';
             }
 
             $models = $this->get_models_for_ui( $opts );
@@ -494,7 +494,7 @@ if ( ! class_exists( 'YAMANDU_Settings' ) ) {
 
         public function render_field_image_generation_model() {
             $opts   = $this->options();
-            $model  = isset( $opts['image_generation_model'] ) ? (string) $opts['image_generation_model'] : 'gemini-2.5-flash-image';
+            $model  = isset( $opts['image_generation_model'] ) ? (string) $opts['image_generation_model'] : 'gemini-3.1-flash-image';
             $model  = $this->sanitize_image_generation_model( $model );
             $models = $this->image_generation_models_for_ui();
 
@@ -626,22 +626,24 @@ if ( ! class_exists( 'YAMANDU_Settings' ) ) {
 
         private function gemini_text_models_for_ui() {
             return array(
-                'gemini-3.5-flash'       => __( 'Gemini 3.5 Flash', 'yamandu-native-ai-content-creator' ),
-                'gemini-3.1-pro-preview' => __( 'Gemini 3.1 Pro Preview', 'yamandu-native-ai-content-creator' ),
-                'gemini-3-flash-preview' => __( 'Gemini 3 Flash Preview', 'yamandu-native-ai-content-creator' ),
-                'gemini-2.5-pro'         => __( 'Gemini 2.5 Pro', 'yamandu-native-ai-content-creator' ),
-                'gemini-2.5-flash'       => __( 'Gemini 2.5 Flash', 'yamandu-native-ai-content-creator' ),
+                'gemini-3.7-flash'      => __( 'Gemini 3.7 Flash', 'yamandu-native-ai-content-creator' ),
+                'gemini-3.6-flash'      => __( 'Gemini 3.6 Flash', 'yamandu-native-ai-content-creator' ),
+                'gemini-3.5-flash'      => __( 'Gemini 3.5 Flash', 'yamandu-native-ai-content-creator' ),
+                'gemini-3.5-flash-lite' => __( 'Gemini 3.5 Flash-Lite', 'yamandu-native-ai-content-creator' ),
+                'gemini-3.1-flash-lite' => __( 'Gemini 3.1 Flash-Lite', 'yamandu-native-ai-content-creator' ),
+                'gemini-3.1-pro-preview'=> __( 'Gemini 3.1 Pro Preview', 'yamandu-native-ai-content-creator' ),
+                'gemini-3-flash-preview'=> __( 'Gemini 3 Flash Preview', 'yamandu-native-ai-content-creator' ),
+                'gemini-2.5-pro'        => __( 'Gemini 2.5 Pro', 'yamandu-native-ai-content-creator' ),
+                'gemini-2.5-flash'      => __( 'Gemini 2.5 Flash', 'yamandu-native-ai-content-creator' ),
             );
         }
 
         private function image_generation_models_for_ui() {
             return array(
-                'gemini-3-pro-image'            => __( 'Gemini 3 Pro Image (Nano Banana Pro)', 'yamandu-native-ai-content-creator' ),
-                'gemini-3.1-flash-image'        => __( 'Gemini 3.1 Flash Image (Nano Banana 2)', 'yamandu-native-ai-content-creator' ),
-                'gemini-2.5-flash-image'        => __( 'Gemini 2.5 Flash Image (Nano Banana)', 'yamandu-native-ai-content-creator' ),
-                'imagen-4.0-generate-001'       => __( 'Imagen 4', 'yamandu-native-ai-content-creator' ),
-                'imagen-4.0-fast-generate-001'  => __( 'Imagen 4 Fast', 'yamandu-native-ai-content-creator' ),
-                'imagen-4.0-ultra-generate-001' => __( 'Imagen 4 Ultra', 'yamandu-native-ai-content-creator' ),
+                'gemini-3.1-flash-image'      => __( 'Gemini 3.1 Flash Image (Nano Banana 2)', 'yamandu-native-ai-content-creator' ),
+                'gemini-3.1-flash-lite-image' => __( 'Gemini 3.1 Flash-Lite Image (Nano Banana 2 Lite)', 'yamandu-native-ai-content-creator' ),
+                'gemini-3-pro-image'           => __( 'Gemini 3 Pro Image (Nano Banana Pro)', 'yamandu-native-ai-content-creator' ),
+                'gemini-2.5-flash-image'       => __( 'Gemini 2.5 Flash Image (Nano Banana)', 'yamandu-native-ai-content-creator' ),
             );
         }
 
@@ -651,7 +653,7 @@ if ( ! class_exists( 'YAMANDU_Settings' ) ) {
             if ( isset( $models[ $model ] ) ) {
                 return $model;
             }
-            return 'gemini-2.5-flash-image';
+            return 'gemini-3.1-flash-image';
         }
 
         private function to01( $value ) {

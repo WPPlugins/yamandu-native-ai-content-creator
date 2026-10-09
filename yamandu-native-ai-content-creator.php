@@ -2,7 +2,7 @@
 /*
 Plugin Name: Yamandu Native AI Content Creator
 Description: Generate images, title and alt text with AI to improve media metadata, SEO, and accessibility.
-Version: 1.2.0
+Version: 1.3.0
 Author: Rede Piabanha
 Author URI: https://piabanha.net/
 License: GPLv2 or later
@@ -87,7 +87,7 @@ if ( ! function_exists( 'yamandu_freemius' ) ) {
 }
 
 if ( ! defined( 'YAMANDU_VERSION' ) ) {
-    define( 'YAMANDU_VERSION', '1.2.0' );
+    define( 'YAMANDU_VERSION', '1.3.0' );
 }
 
 if ( ! defined( 'YAMANDU_FILE' ) ) {

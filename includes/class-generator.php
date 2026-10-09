@@ -609,7 +609,7 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
 
         private function generate_metadata_with_gemini_attempt( $context, $lang_info, $options, $did_retry_strict, $attempt ) {
             $options     = is_array( $options ) ? $options : array();
-            $saved_model = ! empty( $options['model'] ) ? $this->normalize_gemini_model_id( (string) $options['model'] ) : 'gemini-3.5-flash';
+            $saved_model = ! empty( $options['model'] ) ? $this->normalize_gemini_model_id( (string) $options['model'] ) : 'gemini-3.8-flash';
             $api_key     = isset( $options['api_key'] ) ? trim( (string) $options['api_key'] ) : '';
             $model       = $this->get_runtime_gemini_model( $api_key, $saved_model );
 
@@ -871,6 +871,10 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
         }
 
         private function gemini_generate_content_request( $model, $body, $api_key, $timeout ) {
+            if ( is_object( $this->api_client ) && method_exists( $this->api_client, 'normalize_gemini_payload' ) ) {
+                $body = $this->api_client->normalize_gemini_payload( 'models/' . (string) $model . ':generateContent', $body );
+            }
+
             if ( is_object( $this->api_client ) && method_exists( $this->api_client, 'gemini_api_request' ) ) {
                 $arity = $this->resolve_method_arity( $this->api_client, 'gemini_api_request' );
 
@@ -1004,12 +1008,12 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
             }
         
             if ( is_wp_error( $models ) ) {
-                return $selected ?: 'gemini-3.7-flash';
+                return $selected ?: 'gemini-3.8-flash';
             }
         
             $best = $this->pick_preferred_gemini_model( $models );
             if ( is_wp_error( $best ) ) {
-                return $selected ?: 'gemini-3.7-flash';
+                return $selected ?: 'gemini-3.8-flash';
             }
         
             set_transient( $t_key, $best, 6 * HOUR_IN_SECONDS );
@@ -1030,7 +1034,7 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
                 }
             }
 
-            return array( 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite' );
+            return array( 'gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite' );
         }
 
         private function pick_preferred_gemini_model( $models ) {
@@ -1041,6 +1045,7 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
             $models = array_values( array_filter( array_map( 'strval', $models ) ) );
 
             $priority = array(
+                'gemini-3.8-flash',
                 'gemini-3.7-flash',
                 'gemini-3.6-flash',
                 'gemini-3.5-flash',
@@ -1312,7 +1317,7 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
                 $context_lines[] = 'Selected text context: ' . $this->trim_to_word_boundary( $selection, 6000, '' );
             }
 
-            $instruction = "You are helping write native WordPress post content. Write in {$language_tag}. Follow the user's prompt precisely. Return only the generated text, without prefaces, markdown fences, labels, or explanations. Use natural editorial language and avoid generic AI filler.";
+            $instruction = "You are helping write native WordPress post content. Write in {$language_tag}. Follow the user's prompt precisely. Return only the generated text, without prefaces, markdown fences, labels, or explanations. Prioritize the reader's specific question, accuracy and editorial usefulness. Distinguish sourced facts from interpretation; never invent quotes, sources, links, credentials or first-hand experience. Include brief, accurately attributed quotations only if supplied, and useful headings or lists only when they improve comprehension. Vary paragraph rhythm, avoid keyword stuffing and generic AI filler. For HTML links, cite only supplied and verified URLs.";
             $full_prompt = $instruction . "\n\n" . implode( "\n", $context_lines ) . "\n\nUser prompt: " . $prompt;
 
             if ( $this->connector_text_available() ) {
@@ -1345,7 +1350,7 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
                 return new WP_Error( 'yamandu_missing_api_key', __( 'API key is missing.', 'yamandu-native-ai-content-creator' ) );
             }
 
-            $saved_model = ! empty( $options['model'] ) ? $this->normalize_gemini_model_id( (string) $options['model'] ) : 'gemini-3.5-flash';
+            $saved_model = ! empty( $options['model'] ) ? $this->normalize_gemini_model_id( (string) $options['model'] ) : 'gemini-3.8-flash';
             $model       = $this->get_runtime_gemini_model( $api_key, $saved_model );
 
             $generation_config = array(
@@ -1463,7 +1468,11 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
             $text = preg_replace( "/[ \t]+/u", ' ', (string) $text );
             $text = preg_replace( "/\n{3,}/u", "\n\n", (string) $text );
             $text = preg_replace( '/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', (string) $text );
-            return trim( (string) $text );
+            $text = trim( (string) $text );
+            if ( is_object( $this->utils ) && method_exists( $this->utils, 'format_external_links' ) ) {
+                $text = $this->utils->format_external_links( $text );
+            }
+            return $text;
         }
 
         private function append_post_text_piece( $text, $piece ) {

@@ -63,7 +63,7 @@ if ( ! class_exists( 'YAMANDU_API_Client' ) ) {
             $model = $this->get_option_value( 'model', '' );
             $model = is_string( $model ) ? trim( $model ) : '';
             if ( $model === '' ) {
-                $model = 'gemini-3.7-flash';
+                $model = 'gemini-3.8-flash';
             }
             if ( is_object( $this->utils ) && method_exists( $this->utils, 'sanitize_model' ) ) {
                 $model = $this->utils->sanitize_model( $model );
@@ -181,9 +181,56 @@ if ( ! class_exists( 'YAMANDU_API_Client' ) ) {
             );
         }
 
+        /**
+         * Normalize Gemini generation parameters without changing stored user settings.
+         * Gemini 3+ rejects deprecated sampling parameters; older families retain them.
+         */
+        public function normalize_gemini_payload( $path, $payload ) {
+            if ( ! is_array( $payload ) || strpos( (string) $path, ':generateContent' ) === false ) {
+                return $payload;
+            }
+            if ( ! preg_match( '~(?:^|/)models/(gemini-[0-9]+(?:\.[0-9]+)?[^:/]*):generateContent~i', rawurldecode( (string) $path ), $m ) ) {
+                return $payload;
+            }
+            $model = strtolower( $m[1] );
+            if ( ! preg_match( '/^gemini-([0-9]+)/', $model, $version ) || (int) $version[1] < 3 ) {
+                return $payload;
+            }
+            if ( ! isset( $payload['generationConfig'] ) || ! is_array( $payload['generationConfig'] ) ) {
+                return $payload;
+            }
+            $config = $payload['generationConfig'];
+            foreach ( array( 'temperature', 'topP', 'topK', 'top_p', 'top_k', 'candidateCount', 'candidate_count' ) as $deprecated ) {
+                unset( $config[ $deprecated ] );
+            }
+            if ( isset( $config['thinkingConfig'] ) && is_array( $config['thinkingConfig'] ) ) {
+                $thinking = $config['thinkingConfig'];
+                if ( isset( $thinking['thinkingBudget'] ) || isset( $thinking['thinking_budget'] ) ) {
+                    $budget = isset( $thinking['thinkingBudget'] ) ? (int) $thinking['thinkingBudget'] : (int) $thinking['thinking_budget'];
+                    unset( $thinking['thinkingBudget'], $thinking['thinking_budget'] );
+                    if ( ! isset( $thinking['thinkingLevel'] ) ) {
+                        // The old token budget has no exact mapping to reasoning effort.
+                        $thinking['thinkingLevel'] = $budget > 8192 ? 'high' : ( $budget > 1024 ? 'medium' : 'low' );
+                    }
+                }
+                if ( isset( $thinking['thinking_level'] ) ) {
+                    $thinking['thinkingLevel'] = $thinking['thinking_level'];
+                    unset( $thinking['thinking_level'] );
+                }
+                if ( isset( $thinking['thinkingLevel'] ) ) {
+                    $level = strtolower( (string) $thinking['thinkingLevel'] );
+                    $thinking['thinkingLevel'] = in_array( $level, array( 'low', 'medium', 'high' ), true ) ? $level : 'low';
+                }
+                $config['thinkingConfig'] = $thinking;
+            }
+            $payload['generationConfig'] = $config;
+            return $payload;
+        }
+
         public function gemini_api_request( $path, $payload = array(), $args = array() ) {
             $path = is_string( $path ) ? trim( $path ) : '';
             $path = ltrim( $path, '/' );
+            $payload = $this->normalize_gemini_payload( $path, $payload );
 
             $api_key = '';
             if ( is_array( $args ) && array_key_exists( 'api_key', $args ) ) {
@@ -629,6 +676,7 @@ if ( ! class_exists( 'YAMANDU_API_Client' ) ) {
 
         private function allowed_gemini_text_models() {
             return array(
+                'gemini-3.8-flash',
                 'gemini-3.7-flash',
                 'gemini-3.6-flash',
                 'gemini-3.5-flash',

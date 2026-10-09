@@ -171,7 +171,7 @@ if ( ! class_exists( 'YAMANDU_Core' ) ) {
                 'api_key'                     => '',
                 'api_key_hash'                => '',
                 'api_validated'               => 0,
-                'model'                       => 'gemini-3.7-flash',
+                'model'                       => 'gemini-3.8-flash',
                 'image_generation_model'      => 'gemini-3.1-flash-image',
                 'yamandu_text_model_preference'           => '',
                 'yamandu_title_model_preference'          => '',

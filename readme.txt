@@ -4,7 +4,7 @@ Tags: ai content, ai writer, image generator, alt text, openai
 Requires at least: 5.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.2.0
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -73,7 +73,7 @@ Yamandu lets administrators choose model preferences for the main generation tas
 
 The available options depend on the providers connected in WordPress. If a compatible model is not selected, Yamandu can use the automatic recommended option.
 
-Version 1.2.0 refreshes the curated production model list against the provider documentation current for August 2026. It prioritizes current stable Gemini Flash models, GPT-5.6 Sol/Terra/Luna, GPT Image 2, and current Claude Fable/Opus/Sonnet/Haiku models. Deprecated Imagen 4 endpoints are no longer offered.
+Version 1.3.0 refreshes the curated production model list against the provider documentation verified against official model listings in October 2026. It prioritizes current stable Gemini Flash models, GPT-6 Astra/Sol/Luna, GPT Image 2.5, and current Claude Fable/Opus/Sonnet/Haiku models. Deprecated Imagen 4 endpoints are no longer offered.
 
 = Built for control =
 
@@ -169,7 +169,14 @@ By default, uninstall preserves plugin data. Administrators can enable data remo
 
 == Changelog ==
 
+= 1.3.0 =
+* Gemini 3+ request compatibility: deprecated sampling fields are omitted and legacy thinking budgets are normalized to supported reasoning levels when explicitly present. Gemini 2.5 behavior remains unchanged.
+* Curated October 2026 official model catalog for Gemini, OpenAI, Anthropic and supported image generation. Existing saved selections remain intact.
+* External editorial links in generated post HTML now open in a new tab with noopener and noreferrer. Internal and non-HTTP links are unchanged.
+* Reader-first, evidence-led prompting and a more considerate dismissible review/add-on request.
+
 = 1.2.0 =
+
 * Added Anthropic/Claude support through the native WordPress AI Client and Anthropic connector.
 * Added provider compatibility handling for Claude models that do not accept non-default sampling temperature.
 * Refreshed OpenAI connector choices to GPT-5.6 Sol, GPT-5.6 Terra, GPT-5.6 Luna, and GPT Image 2.

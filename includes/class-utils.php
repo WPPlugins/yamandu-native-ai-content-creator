@@ -14,6 +14,76 @@ if ( ! class_exists( 'YAMANDU_Utils' ) ) {
             $this->core = $core;
         }
 
+        /**
+         * Open external editorial references in a new tab. Existing internal links,
+         * anchors and email/phone links retain their current behaviour.
+         */
+        public function format_external_links( $html ) {
+            $html = (string) $html;
+            if ( stripos( $html, '<a ' ) === false ) {
+                return $html;
+            }
+            $site_host = wp_parse_url( home_url( '/' ), PHP_URL_HOST );
+            $site_host = strtolower( preg_replace( '/^www\./i', '', (string) $site_host ) );
+            if ( $site_host === '' ) {
+                return $html;
+            }
+            if ( class_exists( 'WP_HTML_Tag_Processor' ) ) {
+                $tags = new WP_HTML_Tag_Processor( $html );
+                while ( $tags->next_tag( 'a' ) ) {
+                    $href = $tags->get_attribute( 'href' );
+                    if ( ! $this->is_external_editorial_link( $href, $site_host ) ) {
+                        continue;
+                    }
+                    $existing = (string) $tags->get_attribute( 'rel' );
+                    $rels = preg_split( '/\s+/', trim( $existing ), -1, PREG_SPLIT_NO_EMPTY );
+                    $rels = array_unique( array_merge( (array) $rels, array( 'noopener', 'noreferrer' ) ) );
+                    $tags->set_attribute( 'target', '_blank' );
+                    $tags->set_attribute( 'rel', implode( ' ', $rels ) );
+                }
+                return $tags->get_updated_html();
+            }
+            // Graceful fallback for WordPress installations below 6.2.
+            return preg_replace_callback(
+                '~<a\b[^>]*>~i',
+                function ( $match ) use ( $site_host ) {
+                    $tag = $match[0];
+                    if ( ! preg_match( '~\bhref\s*=\s*(["\'])(.*?)\1~is', $tag, $href_match ) ) {
+                        return $tag;
+                    }
+                    if ( ! $this->is_external_editorial_link( html_entity_decode( $href_match[2], ENT_QUOTES, 'UTF-8' ), $site_host ) ) {
+                        return $tag;
+                    }
+                    $rel = '';
+                    if ( preg_match( '~\brel\s*=\s*(["\'])(.*?)\1~is', $tag, $rel_match ) ) {
+                        $rel = $rel_match[2];
+                        $tag = preg_replace( '~\s+rel\s*=\s*(["\']).*?\1~is', '', $tag, 1 );
+                    }
+                    $rels = preg_split( '/\s+/', trim( $rel ), -1, PREG_SPLIT_NO_EMPTY );
+                    $rels = array_unique( array_merge( (array) $rels, array( 'noopener', 'noreferrer' ) ) );
+                    $tag = preg_replace( '~\s+target\s*=\s*(["\']).*?\1~is', '', $tag, 1 );
+                    return substr( $tag, 0, -1 ) . ' target="_blank" rel="' . esc_attr( implode( ' ', $rels ) ) . '">';
+                },
+                $html
+            );
+        }
+
+        private function is_external_editorial_link( $href, $site_host ) {
+            if ( ! is_string( $href ) || trim( $href ) === '' ) {
+                return false;
+            }
+            $href = trim( $href );
+            $scheme = wp_parse_url( $href, PHP_URL_SCHEME );
+            if ( $scheme !== null && ! in_array( strtolower( (string) $scheme ), array( 'https', 'http' ), true ) ) {
+                return false;
+            }
+            $host = wp_parse_url( $href, PHP_URL_HOST );
+            if ( ! is_string( $host ) || $host === '' ) {
+                return false;
+            }
+            return strtolower( preg_replace( '/^www\./i', '', $host ) ) !== $site_host;
+        }
+
         public function core() {
             return $this->core;
         }

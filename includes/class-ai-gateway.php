@@ -629,7 +629,7 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
             $preference = $this->get_model_preference_from_args( $args, isset( $args['capability'] ) ? $args['capability'] : 'text' );
 
             $temperature = array_key_exists( 'temperature', $args ) ? (float) $args['temperature'] : null;
-            if ( $temperature !== null && ! $this->preference_uses_claude_5( $preference ) ) {
+            if ( $temperature !== null && ! $this->preference_uses_claude_5( $preference ) && ! $this->preference_uses_gemini_3_plus( $preference ) ) {
                 $builder = $builder->using_temperature( $temperature );
             }
 
@@ -671,6 +671,25 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
             return $builder;
         }
 
+        /**
+         * Gemini 3 and newer require their own default sampling configuration.
+         * For automatic model selection, omit custom temperature because the
+         * WordPress connector may select Gemini after the prompt is built.
+         */
+        private function preference_uses_gemini_3_plus( $preference ) {
+            $preference = is_array( $preference ) ? $preference : array();
+            $models     = isset( $preference['models'] ) && is_array( $preference['models'] ) ? $preference['models'] : array();
+            if ( empty( $models ) ) {
+                return true;
+            }
+            foreach ( $models as $model ) {
+                if ( preg_match( '/^gemini-([3-9]|[1-9][0-9])(?:\.|-)/i', (string) $model ) ) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         private function preference_uses_claude_5( $preference ) {
             $preference = is_array( $preference ) ? $preference : array();
             $provider   = isset( $preference['provider'] ) ? strtolower( (string) $preference['provider'] ) : '';
@@ -682,7 +701,7 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
 
             foreach ( $models as $model ) {
                 $model = strtolower( (string) $model );
-                if ( strpos( $model, 'claude-fable-5' ) === 0 || strpos( $model, 'claude-opus-5' ) === 0 || strpos( $model, 'claude-sonnet-5' ) === 0 ) {
+                if ( strpos( $model, 'claude-fable-5' ) === 0 || strpos( $model, 'claude-opus-5' ) === 0 || strpos( $model, 'claude-sonnet-5' ) === 0 || strpos( $model, 'claude-haiku-5' ) === 0 ) {
                     return true;
                 }
             }
@@ -969,6 +988,7 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
             if ( $capability === 'image' || $task === 'image_generation' ) {
                 if ( $family === 'google' ) {
                     return array(
+                        array( 'model_id' => 'gemini-nano-banana-2.1', 'label' => 'Gemini Nano Banana 2.1', 'rank' => 5 ),
                         array( 'model_id' => 'gemini-3.1-flash-image', 'label' => 'Gemini 3.1 Flash Image (Nano Banana 2)', 'rank' => 10 ),
                         array( 'model_id' => 'gemini-3.1-flash-lite-image', 'label' => 'Gemini 3.1 Flash-Lite Image (Nano Banana 2 Lite)', 'rank' => 20 ),
                         array( 'model_id' => 'gemini-3-pro-image', 'label' => 'Gemini 3 Pro Image (Nano Banana Pro)', 'rank' => 30 ),
@@ -978,7 +998,9 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
 
                 if ( $family === 'openai' ) {
                     return array(
-                        array( 'model_id' => 'gpt-image-2', 'label' => 'GPT Image 2', 'rank' => 10 ),
+                        array( 'model_id' => 'gpt-image-2.5-sunburst', 'label' => 'GPT Image 2.5 Sunburst', 'rank' => 10 ),
+                        array( 'model_id' => 'gpt-image-2.5-flare', 'label' => 'GPT Image 2.5 Flare', 'rank' => 20 ),
+                        array( 'model_id' => 'gpt-image-2', 'label' => 'GPT Image 2', 'rank' => 30 ),
                     );
                 }
 
@@ -987,7 +1009,8 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
 
             if ( $family === 'google' ) {
                 return array(
-                    array( 'model_id' => 'gemini-3.7-flash', 'label' => 'Gemini 3.7 Flash', 'rank' => 10 ),
+                    array( 'model_id' => 'gemini-3.8-flash', 'label' => 'Gemini 3.8 Flash', 'rank' => 10 ),
+                    array( 'model_id' => 'gemini-3.7-flash', 'label' => 'Gemini 3.7 Flash', 'rank' => 20 ),
                     array( 'model_id' => 'gemini-3.6-flash', 'label' => 'Gemini 3.6 Flash', 'rank' => 20 ),
                     array( 'model_id' => 'gemini-3.5-flash', 'label' => 'Gemini 3.5 Flash', 'rank' => 30 ),
                     array( 'model_id' => 'gemini-3.5-flash-lite', 'label' => 'Gemini 3.5 Flash-Lite', 'rank' => 40 ),
@@ -997,7 +1020,10 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
 
             if ( $family === 'openai' ) {
                 return array(
-                    array( 'model_id' => 'gpt-5.6-sol', 'label' => 'GPT-5.6 Sol', 'rank' => 10 ),
+                    array( 'model_id' => 'gpt-6.1-sol', 'label' => 'GPT-6.1 Sol', 'rank' => 10 ),
+                    array( 'model_id' => 'gpt-6-astra', 'label' => 'GPT-6 Astra', 'rank' => 20 ),
+                    array( 'model_id' => 'gpt-6-luna', 'label' => 'GPT-6 Luna', 'rank' => 30 ),
+                    array( 'model_id' => 'gpt-5.6-sol', 'label' => 'GPT-5.6 Sol', 'rank' => 40 ),
                     array( 'model_id' => 'gpt-5.6-terra', 'label' => 'GPT-5.6 Terra', 'rank' => 20 ),
                     array( 'model_id' => 'gpt-5.6-luna', 'label' => 'GPT-5.6 Luna', 'rank' => 30 ),
                 );
@@ -1005,7 +1031,11 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
 
             if ( $family === 'anthropic' ) {
                 return array(
-                    array( 'model_id' => 'claude-fable-5', 'label' => 'Claude Fable 5', 'rank' => 10 ),
+                    array( 'model_id' => 'claude-sonnet-5-5', 'label' => 'Claude Sonnet 5.5', 'rank' => 10 ),
+                    array( 'model_id' => 'claude-opus-5-5', 'label' => 'Claude Opus 5.5', 'rank' => 20 ),
+                    array( 'model_id' => 'claude-fable-5-1', 'label' => 'Claude Fable 5.1', 'rank' => 30 ),
+                    array( 'model_id' => 'claude-haiku-5-5', 'label' => 'Claude Haiku 5.5', 'rank' => 40 ),
+                    array( 'model_id' => 'claude-fable-5', 'label' => 'Claude Fable 5', 'rank' => 50 ),
                     array( 'model_id' => 'claude-opus-5', 'label' => 'Claude Opus 5', 'rank' => 20 ),
                     array( 'model_id' => 'claude-sonnet-5', 'label' => 'Claude Sonnet 5', 'rank' => 30 ),
                     array( 'model_id' => 'claude-haiku-4-5-20251001', 'label' => 'Claude Haiku 4.5', 'rank' => 40 ),
@@ -1045,11 +1075,13 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
 
             if ( $capability === 'image' || $task === 'image_generation' ) {
                 if ( $family === 'openai' ) {
-                    return $model === 'gpt-image-2' ? 10 : false;
+                    $image_ranks = array( 'gpt-image-2.5-sunburst' => 10, 'gpt-image-2.5-flare' => 20, 'gpt-image-2' => 30 );
+                    return isset( $image_ranks[ $model ] ) ? $image_ranks[ $model ] : false;
                 }
 
                 if ( $family === 'google' ) {
                     $image_ranks = array(
+                        'gemini-nano-banana-2.1'      => 5,
                         'gemini-3.1-flash-image'      => 10,
                         'gemini-3.1-flash-lite-image' => 20,
                         'gemini-3-pro-image'           => 30,
@@ -1067,7 +1099,10 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
 
             if ( $family === 'openai' ) {
                 $openai_ranks = array(
-                    'gpt-5.6-sol'   => 10,
+                    'gpt-6.1-sol'   => 10,
+                    'gpt-6-astra'   => 20,
+                    'gpt-6-luna'    => 30,
+                    'gpt-5.6-sol'   => 40,
                     'gpt-5.6'       => 11,
                     'gpt-5.6-terra' => 20,
                     'gpt-5.6-luna'  => 30,
@@ -1082,7 +1117,8 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
 
             if ( $family === 'google' ) {
                 $google_ranks = array(
-                    'gemini-3.7-flash'       => 10,
+                    'gemini-3.8-flash'       => 10,
+                    'gemini-3.7-flash'       => 20,
                     'gemini-3.6-flash'       => 20,
                     'gemini-3.5-flash'       => 30,
                     'gemini-3.5-flash-lite'  => 40,
@@ -1097,7 +1133,11 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
 
             if ( $family === 'anthropic' ) {
                 $anthropic_ranks = array(
-                    'claude-fable-5'              => 10,
+                    'claude-sonnet-5-5'          => 10,
+                    'claude-opus-5-5'            => 20,
+                    'claude-fable-5-1'           => 30,
+                    'claude-haiku-5-5'           => 40,
+                    'claude-fable-5'              => 50,
                     'claude-opus-5'               => 20,
                     'claude-sonnet-5'             => 30,
                     'claude-haiku-4-5-20251001'   => 40,
@@ -1402,9 +1442,9 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
                 return new WP_Error( 'yamandu_missing_api_key', __( 'API key is missing.', 'yamandu-native-ai-content-creator' ) );
             }
 
-            $model = isset( $options['model'] ) ? $this->sanitize_model( $options['model'] ) : 'gemini-3.7-flash';
+            $model = isset( $options['model'] ) ? $this->sanitize_model( $options['model'] ) : 'gemini-3.8-flash';
             if ( $model === '' ) {
-                $model = 'gemini-3.7-flash';
+                $model = 'gemini-3.8-flash';
             }
 
             $generation_config = array(

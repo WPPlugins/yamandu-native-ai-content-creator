@@ -94,7 +94,7 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
                 return;
             }
 
-            $ver = defined( 'YAMANDU_VERSION' ) ? YAMANDU_VERSION : '1.2.0';
+            $ver = defined( 'YAMANDU_VERSION' ) ? YAMANDU_VERSION : '1.3.0';
 
             $css_ver = ( defined( 'YAMANDU_PATH' ) && file_exists( YAMANDU_PATH . 'assets/css/admin.css' ) ) ? (string) filemtime( YAMANDU_PATH . 'assets/css/admin.css' ) : $ver;
             $js_ver  = ( defined( 'YAMANDU_PATH' ) && file_exists( YAMANDU_PATH . 'assets/js/admin.js' ) ) ? (string) filemtime( YAMANDU_PATH . 'assets/js/admin.js' ) : $ver;
@@ -497,8 +497,17 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
 
             echo '<div class="notice notice-info is-dismissible yamandu-review-notice">';
             echo '<p><strong>' . esc_html__( 'Yamandu is becoming part of your WordPress workflow.', 'yamandu-native-ai-content-creator' ) . '</strong> ';
-            echo esc_html__( 'If it has been useful, please share an honest review on WordPress.org. Public feedback helps other site owners decide whether Yamandu fits their publishing routine, and it helps us keep improving the plugin responsibly.', 'yamandu-native-ai-content-creator' ) . '</p>';
+            echo esc_html__( 'If Yamandu has helped, please consider leaving an honest review, including anything we could improve. Reviews and actionable feedback support ongoing maintenance, compatibility updates and responsible development.', 'yamandu-native-ai-content-creator' ) . '</p>';
             echo '<p><a class="button button-primary" target="_blank" rel="noopener noreferrer" href="' . esc_url( $review_url ) . '">' . esc_html__( 'Share feedback on WordPress.org', 'yamandu-native-ai-content-creator' ) . '</a> ';
+            if ( function_exists( 'yamandu_freemius' ) && ! defined( 'YAMANDU_PRO_VERSION' ) ) {
+                $fs = yamandu_freemius();
+                if ( is_object( $fs ) && method_exists( $fs, 'get_addons_url' ) ) {
+                    $addons_url = $fs->get_addons_url();
+                    if ( is_string( $addons_url ) && $addons_url !== '' ) {
+                        echo '<a class="button" href="' . esc_url( $addons_url ) . '">' . esc_html__( 'Explore Yamandu Pro features', 'yamandu-native-ai-content-creator' ) . '</a> ';
+                    }
+                }
+            }
             echo '<button type="button" class="button-link yamandu-review-dismiss">' . esc_html__( 'Not now', 'yamandu-native-ai-content-creator' ) . '</button></p>';
             echo '</div>';
         }

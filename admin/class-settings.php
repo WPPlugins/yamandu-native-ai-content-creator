@@ -315,7 +315,7 @@ if ( ! class_exists( 'YAMANDU_Settings' ) ) {
         }
 
         public function render_section_models() {
-            echo '<p>' . esc_html__( 'Choose the models used by Yamandu for each type of generation. The available choices depend on the providers configured in Settings > Connectors. Use Automatic recommended to let WordPress select a compatible model.', 'yamandu-native-ai-content-creator' ) . '</p>';
+            echo '<p>' . esc_html__( 'Select the models used by WordPress AI Connectors for editorial text, titles, excerpts, image metadata and images (including Pro Draft Builder). The Gemini options above control direct API requests and fallback operations only. Automatic recommended lets WordPress select a compatible model; manually selected models are verified and never silently replaced.', 'yamandu-native-ai-content-creator' ) . '</p>';
         }
 
         public function render_field_connector_status() {
@@ -390,8 +390,12 @@ if ( ! class_exists( 'YAMANDU_Settings' ) ) {
                 $grouped[ $provider ][] = $entry;
             }
 
-            if ( ! in_array( $selected, $available_values, true ) ) {
-                $selected = '';
+            if ( $selected !== '' && ! in_array( $selected, $available_values, true ) ) {
+                $ungrouped[] = array(
+                    'value' => $selected,
+                    'label' => sprintf( __( '%s (saved; not currently listed)', 'yamandu-native-ai-content-creator' ), $selected ),
+                );
+                echo '<p class="description">' . esc_html__( 'This saved selection is not advertised by the connected provider. It will not be replaced silently; reconnect the provider or choose another model if requests fail.', 'yamandu-native-ai-content-creator' ) . '</p>';
             }
 
             uksort(
@@ -470,16 +474,8 @@ if ( ! class_exists( 'YAMANDU_Settings' ) ) {
             }
 
             if ( ! in_array( $model, $models, true ) ) {
-                $preferred = array_keys( $this->gemini_text_models_for_ui() );
-                foreach ( $preferred as $p ) {
-                    if ( in_array( $p, $models, true ) ) {
-                        $model = $p;
-                        break;
-                    }
-                }
-                if ( ! in_array( $model, $models, true ) ) {
-                    $model = (string) $models[0];
-                }
+                array_unshift( $models, $model ); // Preserve a saved model even if API enumeration is stale.
+                echo '<p class="description">' . esc_html__( 'This saved model was not returned by the most recent Gemini model listing; it remains selected until you change it.', 'yamandu-native-ai-content-creator' ) . '</p>';
             }
 
             $labels = $this->gemini_text_models_for_ui();
@@ -503,7 +499,7 @@ if ( ! class_exists( 'YAMANDU_Settings' ) ) {
                 echo '<option value="' . esc_attr( $value ) . '"' . selected( $model, $value, false ) . '>' . esc_html( $label ) . '</option>';
             }
             echo '</select>';
-            echo '<p class="description">' . esc_html__( 'Used only when creating new images from the Media Library.', 'yamandu-native-ai-content-creator' ) . '</p>';
+            echo '<p class="description">' . esc_html__( 'Used for direct Gemini image requests and as a fallback when WordPress AI Connectors do not supply an image. The image model under AI models is used when a connector handles the request.', 'yamandu-native-ai-content-creator' ) . '</p>';
         }
 
         public function render_field_generate_fields() {
@@ -696,7 +692,6 @@ if ( ! class_exists( 'YAMANDU_Settings' ) ) {
                 return $fallback;
             }
             $models = array_values( array_unique( array_filter( array_map( array( $this, 'sanitize_model' ), $models ) ) ) );
-            $models = array_values( array_intersect( array_keys( $this->gemini_text_models_for_ui() ), $models ) );
             if ( empty( $models ) ) {
                 return $fallback;
             }

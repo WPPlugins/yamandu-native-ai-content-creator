@@ -94,7 +94,7 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
                 return;
             }
 
-            $ver = defined( 'YAMANDU_VERSION' ) ? YAMANDU_VERSION : '1.3.0';
+            $ver = defined( 'YAMANDU_VERSION' ) ? YAMANDU_VERSION : '1.3.1';
 
             $css_ver = ( defined( 'YAMANDU_PATH' ) && file_exists( YAMANDU_PATH . 'assets/css/admin.css' ) ) ? (string) filemtime( YAMANDU_PATH . 'assets/css/admin.css' ) : $ver;
             $js_ver  = ( defined( 'YAMANDU_PATH' ) && file_exists( YAMANDU_PATH . 'assets/js/admin.js' ) ) ? (string) filemtime( YAMANDU_PATH . 'assets/js/admin.js' ) : $ver;

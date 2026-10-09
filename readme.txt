@@ -4,7 +4,7 @@ Tags: ai content, ai writer, image generator, alt text, openai
 Requires at least: 5.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.3.0
+Stable tag: 1.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -73,7 +73,7 @@ Yamandu lets administrators choose model preferences for the main generation tas
 
 The available options depend on the providers connected in WordPress. If a compatible model is not selected, Yamandu can use the automatic recommended option.
 
-Version 1.3.0 refreshes the curated production model list against the provider documentation verified against official model listings in October 2026. It prioritizes current stable Gemini Flash models, GPT-6 Astra/Sol/Luna, GPT Image 2.5, and current Claude Fable/Opus/Sonnet/Haiku models. Deprecated Imagen 4 endpoints are no longer offered.
+Version 1.3.1 supports current documented and newly discovered connector models; an unverified catalog suggestion still requires provider access. It prioritizes current stable Gemini Flash models, GPT-6 Astra/Sol/Luna, GPT Image 2.5, and current Claude Fable/Opus/Sonnet/Haiku models. Deprecated Imagen 4 endpoints are no longer offered.
 
 = Built for control =
 
@@ -168,6 +168,19 @@ No. Yamandu focuses on AI-assisted content creation, image generation, image tit
 By default, uninstall preserves plugin data. Administrators can enable data removal on uninstall in the settings page.
 
 == Changelog ==
+
+= 1.3.1 =
+
+* Readability refinement for active voice, meaningful transitions, shorter sentences and paragraphs, and well-distributed subheadings in Yoast-aware editorial prompts.
+* Check substantial articles before delivery and optionally perform one time-bounded improvement pass and also retain the original draft if the revision fails or damages source fidelity.
+* Protect source links, dates, numbers, quotations, headings and existing publishing workflows during readability revisions.
+* Remove undefined-context PHP notices from the native post-text generator to protect AJAX responses.
+* Add a scoped HTTP compatibility safeguard for Google generateContent while keep unrelated requests unaffected.
+* Prevent repeated model attempts for non-recoverable errors, including authentication, rate limits, and timeouts and make network timeout messages actionable.
+* Added all text/image-capable models reported by connected providers, with documented models suggested when a connector catalog is outdated.
+* Preserved manual selections, honored direct Gemini selections in Pro and verified returned model identity where the WordPress AI Client exposes it.
+* Fixed direct generation using Nano Banana 2.1 instead of silently switching to Nano Banana 2.
+* Preserved legacy API fallback for automatic selection without silently replacing manually selected connector models.
 
 = 1.3.0 =
 * Gemini 3+ request compatibility: deprecated sampling fields are omitted and legacy thinking budgets are normalized to supported reasoning levels when explicitly present. Gemini 2.5 behavior remains unchanged.

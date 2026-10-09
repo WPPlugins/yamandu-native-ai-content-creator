@@ -1285,9 +1285,6 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
             }
 
             $options = is_array( $options ) ? $options : array();
-            $context = is_array( $context ) ? $context : array();
-            $context['prompt'] = $prompt;
-            $context['source_attachment_id'] = absint( $source_attachment_id );
 
             if ( ! $this->third_party_requests_enabled( $options ) ) {
                 return $this->third_party_requests_disabled_error();
@@ -1317,7 +1314,7 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
                 $context_lines[] = 'Selected text context: ' . $this->trim_to_word_boundary( $selection, 6000, '' );
             }
 
-            $instruction = "You are helping write native WordPress post content. Write in {$language_tag}. Follow the user's prompt precisely. Return only the generated text, without prefaces, markdown fences, labels, or explanations. Prioritize the reader's specific question, accuracy and editorial usefulness. Distinguish sourced facts from interpretation; never invent quotes, sources, links, credentials or first-hand experience. Include brief, accurately attributed quotations only if supplied, and useful headings or lists only when they improve comprehension. Vary paragraph rhythm, avoid keyword stuffing and generic AI filler. For HTML links, cite only supplied and verified URLs.";
+            $instruction = "You are helping write native WordPress post content. Write in {$language_tag}. Follow the user's prompt precisely. Return only the generated text, without prefaces, markdown fences, labels, or explanations. Prioritize the reader's specific question, accuracy and editorial usefulness. Distinguish sourced facts from interpretation; never invent quotes, sources, links, credentials or first-hand experience. Include brief, accurately attributed quotations only if supplied, and useful headings or lists only when they improve comprehension. Vary paragraph rhythm, avoid keyword stuffing and generic AI filler. For HTML links, cite only supplied and verified URLs." . ( class_exists( 'YAMANDU_Readability' ) ? YAMANDU_Readability::guidance( $language_tag ) : '' );
             $full_prompt = $instruction . "\n\n" . implode( "\n", $context_lines ) . "\n\nUser prompt: " . $prompt;
 
             if ( $this->connector_text_available() ) {
@@ -1342,7 +1339,7 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
                     return new WP_Error( 'yamandu_ai_no_text', __( 'The AI provider returned no text output.', 'yamandu-native-ai-content-creator' ) );
                 }
 
-                return $text;
+                return $this->polish_generated_post_text( $text, $language_tag, $options, $selection );
             }
 
             $api_key = isset( $options['api_key'] ) ? trim( (string) $options['api_key'] ) : '';
@@ -1416,7 +1413,50 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
                 return new WP_Error( 'yamandu_gemini_no_text', __( 'Gemini returned no text output.', 'yamandu-native-ai-content-creator' ) );
             }
 
-            return $text_out;
+            return $this->polish_generated_post_text( $text_out, $language_tag, $options, $selection, $model );
+        }
+
+        /** Optional, bounded readability repair for full articles only. */
+        private function polish_generated_post_text( $content, $language_tag, $options, $selection = '', $model = '' ) {
+            if ( ! class_exists( 'YAMANDU_Readability' ) || trim( (string) $selection ) !== '' || ! preg_match( '/<p\b/i', (string) $content ) ) {
+                return $content;
+            }
+            $analysis = YAMANDU_Readability::analyze( $content, $language_tag );
+            if ( ! YAMANDU_Readability::should_revise( $analysis ) ) {
+                return $content;
+            }
+            $prompt = "Revise ONLY the readability of this existing WordPress HTML article in {$language_tag}. Preserve every fact, figure, named person, qualification, date, exact quote, link and existing H2/H3 heading. Do not invent a new source or claim, omit context, shorten substantially or add generic filler. Preserve the WordPress HTML structure and approximate length. Improve only the measurable issues: "
+                . implode( ', ', $analysis['issues'] ) . ".\n"
+                . YAMANDU_Readability::guidance( $language_tag )
+                . "\nReturn ONLY revised WordPress HTML, without markdown.\nORIGINAL:\n" . $content;
+            $revision = null;
+            if ( $this->connector_text_available() ) {
+                $gateway = $this->ai_gateway();
+                $revision = $gateway->generate_text( $prompt, array(
+                    'task' => 'text', 'capability' => 'text', 'max_tokens' => 8192, 'timeout' => 75,
+                ) );
+            } elseif ( ! empty( $options['api_key'] ) && $model !== '' ) {
+                $body = array(
+                    'contents' => array( array( 'role' => 'user', 'parts' => array( array( 'text' => $prompt ) ) ) ),
+                    'generationConfig' => array( 'maxOutputTokens' => 8192 ),
+                );
+                $response = $this->gemini_generate_content_request( $model, $body, (string) $options['api_key'], 75 );
+                if ( ! is_wp_error( $response ) ) {
+                    $data = $this->normalize_gemini_response_data( $response );
+                    if ( ! is_wp_error( $data ) && ! empty( $data['candidates'][0] ) ) {
+                        $revision = $this->extract_text_from_gemini_candidate( $data['candidates'][0] );
+                    }
+                }
+            }
+            if ( ! is_string( $revision ) || trim( $revision ) === '' ) {
+                return $content;
+            }
+            $candidate = $this->normalize_post_text_output( $revision );
+            if ( ! YAMANDU_Readability::safe_revision( $content, $candidate ) ) {
+                return $content;
+            }
+            $second = YAMANDU_Readability::analyze( $candidate, $language_tag );
+            return $second['score'] < $analysis['score'] ? $candidate : $content;
         }
 
         private function normalize_gemini_response_data( $res ) {

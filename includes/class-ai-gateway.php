@@ -203,7 +203,7 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
             }
 
             try {
-                $output = $builder->generate_text();
+                $output = $this->generate_connector_text_checked( $builder, $args );
             } catch ( Throwable $e ) {
                 return new WP_Error( 'yamandu_connector_text_error', $e->getMessage() );
             }
@@ -234,8 +234,10 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
                         return $result;
                     }
                     $last_error = $result;
+                    // Do not iterate through every connected model after a timeout,
+                    // quota failure, authentication error or a non-recoverable error.
                     if ( ! $this->should_retry_text_generation_with_next_model( $result ) ) {
-                        continue;
+                        break;
                     }
                 }
 
@@ -260,7 +262,7 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
 
             try {
                 $builder = $builder->as_json_response( $this->normalize_json_schema( $schema ) );
-                $output  = $builder->generate_text();
+                $output  = $this->generate_connector_text_checked( $builder, $args );
             } catch ( Throwable $e ) {
                 $output = new WP_Error( 'yamandu_connector_json_error', $e->getMessage() );
             }
@@ -336,7 +338,9 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
             }
 
             $status = $this->error_status_code( $error );
-            if ( in_array( $status, array( 400, 401, 403, 404, 429 ), true ) ) {
+            // 401/403 and 429 are not model-format errors; additional requests
+            // can consume more quota without improving the outcome.
+            if ( in_array( $status, array( 400, 404 ), true ) ) {
                 return true;
             }
 
@@ -389,6 +393,22 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
             }
 
             if ( is_object( $output ) ) {
+                if ( method_exists( $output, 'toMessage' ) ) {
+                    try {
+                        $message = $output->toMessage();
+                        if ( is_object( $message ) && method_exists( $message, 'getParts' ) ) {
+                            $text = '';
+                            foreach ( $message->getParts() as $part ) {
+                                if ( is_object( $part ) && method_exists( $part, 'isText' ) && $part->isText() && method_exists( $part, 'getText' ) ) {
+                                    $text .= (string) $part->getText();
+                                }
+                            }
+                            if ( $text !== '' ) {
+                                return $text;
+                            }
+                        }
+                    } catch ( Throwable $e ) {}
+                }
                 foreach ( array( 'getText', 'get_text', 'getOutputText', 'get_output_text', 'getContent', 'get_content', 'getMessage', 'get_message' ) as $method ) {
                     if ( method_exists( $output, $method ) ) {
                         try {
@@ -533,7 +553,7 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
                 }
 
                 try {
-                    $file = $builder->generate_image();
+                    $file = $this->generate_connector_image_checked( $builder, $attempt_args );
                 } catch ( Throwable $e ) {
                     $file = new WP_Error( 'yamandu_connector_image_error', $e->getMessage() );
                 }
@@ -594,7 +614,7 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
             }
 
             $status = $this->error_status_code( $error );
-            return in_array( $status, array( 400, 401, 403, 404 ), true );
+            return in_array( $status, array( 400, 404 ), true );
         }
 
         private function error_status_code( $error ) {
@@ -612,11 +632,98 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
             }
 
             $message = (string) $error->get_error_message();
-            if ( preg_match( '/\b(400|401|403|404|429)\b/', $message, $m ) ) {
+            if ( preg_match( '/\b(400|401|403|404|429|500|502|503|504)\b/', $message, $m ) ) {
                 return absint( $m[1] );
             }
 
             return 0;
+        }
+
+        /** Verify the provider/model returned by WordPress for an explicit selection. */
+        private function verify_result_model( $result, $args, $capability ) {
+            $selected = $this->get_model_preference_value_from_args( $args, $capability );
+            if ( $selected === '' || ! is_object( $result ) || ! method_exists( $result, 'getModelMetadata' ) ) {
+                return true;
+            }
+            try {
+                $metadata = $result->getModelMetadata();
+                $actual = $this->metadata_value( $metadata, 'getId', 'id' );
+                $actual = $this->sanitize_model( preg_replace( '#^models/#', '', $actual ) );
+                $expected = $this->parse_model_value( $selected );
+                if ( $actual !== '' && $actual !== $expected['model'] ) {
+                    return new WP_Error( 'yamandu_model_mismatch', sprintf(
+                        /* translators: 1: expected model ID, 2: actual model ID */
+                        __( 'The connector used %2$s instead of the selected model %1$s. Check that the model is enabled for this provider.', 'yamandu-native-ai-content-creator' ),
+                        $expected['model'], $actual
+                    ) );
+                }
+                if ( $expected['provider'] !== '' && method_exists( $result, 'getProviderMetadata' ) ) {
+                    $provider_meta = $result->getProviderMetadata();
+                    $provider = $this->sanitize_model( $this->metadata_value( $provider_meta, 'getId', 'id' ) );
+                    if ( $provider !== '' && $provider !== $expected['provider'] ) {
+                        return new WP_Error( 'yamandu_provider_mismatch', __( 'The connector returned a different provider from the one selected.', 'yamandu-native-ai-content-creator' ) );
+                    }
+                }
+            } catch ( Throwable $e ) {
+                return new WP_Error( 'yamandu_model_verification_failed', $e->getMessage() );
+            }
+            return true;
+        }
+
+        private function generate_connector_text_checked( $builder, $args ) {
+            $selected = $this->get_model_preference_value_from_args( $args, 'text' );
+            if ( $selected !== '' && method_exists( $builder, 'generate_text_result' ) ) {
+                $result = $this->run_connector_request( $builder, 'generate_text_result', $args );
+                if ( is_wp_error( $result ) ) {
+                    return $result;
+                }
+                $verified = $this->verify_result_model( $result, $args, 'text' );
+                if ( is_wp_error( $verified ) ) {
+                    return $verified;
+                }
+                if ( is_object( $result ) && method_exists( $result, 'toMessage' ) ) {
+                    $message = $result->toMessage();
+                    if ( is_object( $message ) && method_exists( $message, 'getParts' ) ) {
+                        $text = '';
+                        foreach ( $message->getParts() as $part ) {
+                            if ( is_object( $part ) && method_exists( $part, 'isText' ) && $part->isText() && method_exists( $part, 'getText' ) ) {
+                                $text .= (string) $part->getText();
+                            }
+                        }
+                        if ( $text !== '' ) {
+                            return $text;
+                        }
+                    }
+                }
+                return $result;
+            }
+            return $this->run_connector_request( $builder, 'generate_text', $args );
+        }
+
+        private function generate_connector_image_checked( $builder, $args ) {
+            $selected = $this->get_model_preference_value_from_args( $args, 'image' );
+            if ( $selected !== '' && method_exists( $builder, 'generate_image_result' ) ) {
+                $result = $this->run_connector_request( $builder, 'generate_image_result', $args );
+                if ( is_wp_error( $result ) ) {
+                    return $result;
+                }
+                $verified = $this->verify_result_model( $result, $args, 'image' );
+                if ( is_wp_error( $verified ) ) {
+                    return $verified;
+                }
+                if ( is_object( $result ) && method_exists( $result, 'toMessage' ) ) {
+                    $message = $result->toMessage();
+                    if ( is_object( $message ) && method_exists( $message, 'getParts' ) ) {
+                        foreach ( $message->getParts() as $part ) {
+                            if ( is_object( $part ) && method_exists( $part, 'isFile' ) && $part->isFile() && method_exists( $part, 'getFile' ) ) {
+                                return $part->getFile();
+                            }
+                        }
+                    }
+                }
+                return new WP_Error( 'yamandu_image_result_empty', __( 'The selected model generated no usable image.', 'yamandu-native-ai-content-creator' ) );
+            }
+            return $this->run_connector_request( $builder, 'generate_image', $args );
         }
 
         private function build_ai_prompt( $prompt, $args = array() ) {
@@ -627,6 +734,11 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
             $args       = is_array( $args ) ? $args : array();
             $builder    = wp_ai_client_prompt( $prompt );
             $preference = $this->get_model_preference_from_args( $args, isset( $args['capability'] ) ? $args['capability'] : 'text' );
+
+            // The WordPress AI Client defaults to a 30-second transport timeout.
+            // Apply the timeout requested by Yamandu for each operation without
+            // raising timeout limits globally for every plugin on the site.
+            $builder = $this->with_connector_timeout( $builder, $args );
 
             $temperature = array_key_exists( 'temperature', $args ) ? (float) $args['temperature'] : null;
             if ( $temperature !== null && ! $this->preference_uses_claude_5( $preference ) && ! $this->preference_uses_gemini_3_plus( $preference ) ) {
@@ -646,13 +758,17 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
             if ( ! empty( $preference['provider'] ) ) {
                 try {
                     $builder = $builder->using_provider( $preference['provider'] );
-                } catch ( Throwable $e ) {}
+                } catch ( Throwable $e ) {
+                    return new WP_Error( 'yamandu_provider_selection_failed', $e->getMessage() );
+                }
             }
 
             if ( ! empty( $preference['models'] ) ) {
                 try {
                     $builder = call_user_func_array( array( $builder, 'using_model_preference' ), $preference['models'] );
-                } catch ( Throwable $e ) {}
+                } catch ( Throwable $e ) {
+                    return new WP_Error( 'yamandu_model_selection_failed', $e->getMessage() );
+                }
             }
 
             $file_path = isset( $args['file_path'] ) ? (string) $args['file_path'] : '';
@@ -669,6 +785,82 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
             }
 
             return $builder;
+        }
+
+        /**
+         * Normalize individual AI request timeouts, leaving site-level timeout
+         * decisions to the hosting platform. No arbitrary timeout of zero.
+         */
+        private function connector_request_timeout( $args ) {
+            $args = is_array( $args ) ? $args : array();
+            $capability = isset( $args['capability'] ) ? (string) $args['capability'] : 'text';
+            $default = $capability === 'image' ? 150 : 120;
+            $value = isset( $args['timeout'] ) ? (int) $args['timeout'] : $default;
+            if ( $value <= 0 ) {
+                $value = $default;
+            }
+            return max( 30, min( 240, $value ) );
+        }
+
+        /**
+         * Use the official AI Client request options rather than a site-wide
+         * timeout filter. Earlier client versions are covered by the scoped
+         * WordPress HTTP filter in run_connector_request().
+         */
+        private function with_connector_timeout( $builder, $args ) {
+            $dto_class = 'WordPress\\AiClient\\Providers\\Http\\DTO\\RequestOptions';
+            if ( ! class_exists( $dto_class ) || ! is_callable( array( $builder, 'using_request_options' ) ) ) {
+                return $builder;
+            }
+            try {
+                $options = $dto_class::fromArray( array( 'timeout' => (float) $this->connector_request_timeout( $args ) ) );
+                $builder = $builder->using_request_options( $options );
+            } catch ( Throwable $e ) {
+                // Do not prevent a working provider from generating content.
+                // The per-request HTTP safeguard below remains available.
+            }
+            return $builder;
+        }
+
+        /**
+         * Scoped safeguard for WordPress AI Client implementations that still
+         * supply the default 30s timeout to the HTTP API. It is installed only
+         * for the duration of one Yamandu request and only adjusts the
+         * recognized provider-generation endpoints; unrelated calls remain
+         * unchanged, including Google model discovery and unrelated plugins.
+         */
+        private function run_connector_request( $builder, $method, $args ) {
+            $timeout = $this->connector_request_timeout( $args );
+            $filter = static function ( $http_args, $url ) use ( $timeout ) {
+                $parts = function_exists( 'wp_parse_url' ) ? wp_parse_url( $url ) : parse_url( $url );
+                if ( ! is_array( $parts ) || ! isset( $parts['host'], $parts['path'] ) ) {
+                    return $http_args;
+                }
+                $host = strtolower( $parts['host'] );
+                $path = (string) $parts['path'];
+                $is_gemini = $host === 'generativelanguage.googleapis.com' && strpos( $path, ':generateContent' ) !== false;
+                $is_openai = $host === 'api.openai.com' && (bool) preg_match( '#^/v1/(responses|chat/completions|images/(generations|edits))$#', $path );
+                $is_anthropic = $host === 'api.anthropic.com' && $path === '/v1/messages';
+                if ( ! $is_gemini && ! $is_openai && ! $is_anthropic ) {
+                    return $http_args;
+                }
+                if ( ! is_array( $http_args ) ) {
+                    return $http_args;
+                }
+                $http_args['timeout'] = max( $timeout, isset( $http_args['timeout'] ) ? (float) $http_args['timeout'] : 0 );
+                return $http_args;
+            };
+            $has_hooks = function_exists( 'add_filter' ) && function_exists( 'remove_filter' );
+            if ( $has_hooks ) {
+                add_filter( 'http_request_args', $filter, 1000, 2 );
+            }
+            try {
+                return $builder->$method();
+            } finally {
+                if ( $has_hooks ) {
+                    remove_filter( 'http_request_args', $filter, 1000 );
+                }
+            }
         }
 
         /**
@@ -801,14 +993,8 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
                 }
             }
 
-            if ( empty( $preference['models'] ) ) {
-                foreach ( $this->get_connected_models_for_capability( $capability, $task ) as $item ) {
-                    $model_id = isset( $item['model_id'] ) ? $this->sanitize_model( (string) $item['model_id'] ) : '';
-                    if ( $model_id !== '' ) {
-                        $preference['models'][] = $model_id;
-                    }
-                }
-            }
+            // No selection means the WordPress AI Client makes the choice.
+            // Do not inadvertently turn "Automatic" into a fixed cross-provider list.
 
             $preference['models'] = array_values( array_unique( $preference['models'] ) );
 
@@ -929,7 +1115,12 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
 
                     $rank = $this->curated_model_rank( $provider_id, $provider_name, $model_id, $capability, $task );
                     if ( $rank === false ) {
-                        continue;
+                        // The registry already confirmed this model's capability. Do not
+                        // hide new or third-party models just because Yamandu doesn't know them.
+                        if ( ! $this->model_is_suitable_for_capability( $model_id, $capability ) ) {
+                            continue;
+                        }
+                        $rank = 500;
                     }
 
                     $model_name = $this->metadata_value( $model, 'getName', 'name' );
@@ -944,6 +1135,7 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
                         'provider'    => $this->friendly_provider_label( $provider_id, $provider_name ),
                         'label'       => $model_name,
                         'rank'        => (int) $rank,
+                        'verified'    => true,
                     );
                 }
 
@@ -963,7 +1155,8 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
                         'model_id'    => $model_id,
                         'provider_id' => $provider_id,
                         'provider'    => $this->friendly_provider_label( $provider_id, $provider_name ),
-                        'label'       => isset( $curated['label'] ) ? (string) $curated['label'] : $this->friendly_model_label( $model_id ),
+                        'label'       => ( isset( $curated['label'] ) ? (string) $curated['label'] : $this->friendly_model_label( $model_id ) ) . ' — ' . __( 'check connector availability', 'yamandu-native-ai-content-creator' ),
+                        'verified'    => false,
                         'rank'        => $rank,
                     );
                 }
@@ -971,78 +1164,43 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
 
             $items = $this->dedupe_model_items( (array) apply_filters( 'yamandu_connected_model_options', $items, $capability, $task, $this ) );
             $items = $this->sort_curated_model_items( $items );
-            $items = $this->limit_curated_model_items( $items, $capability, $task );
 
             return $items;
         }
 
+        /** Officially documented IDs; listed only for installed, connected providers. */
         private function curated_models_for_provider( $provider_id, $provider_name, $capability, $task ) {
-            $family     = $this->provider_family( $provider_id, $provider_name );
-            $capability = $this->normalize_capability( $capability );
-            $task       = sanitize_key( (string) $task );
-
-            if ( $family === '' ) {
-                return array();
-            }
-
-            if ( $capability === 'image' || $task === 'image_generation' ) {
-                if ( $family === 'google' ) {
-                    return array(
-                        array( 'model_id' => 'gemini-nano-banana-2.1', 'label' => 'Gemini Nano Banana 2.1', 'rank' => 5 ),
-                        array( 'model_id' => 'gemini-3.1-flash-image', 'label' => 'Gemini 3.1 Flash Image (Nano Banana 2)', 'rank' => 10 ),
-                        array( 'model_id' => 'gemini-3.1-flash-lite-image', 'label' => 'Gemini 3.1 Flash-Lite Image (Nano Banana 2 Lite)', 'rank' => 20 ),
-                        array( 'model_id' => 'gemini-3-pro-image', 'label' => 'Gemini 3 Pro Image (Nano Banana Pro)', 'rank' => 30 ),
-                        array( 'model_id' => 'gemini-2.5-flash-image', 'label' => 'Gemini 2.5 Flash Image (Nano Banana)', 'rank' => 40 ),
-                    );
-                }
-
-                if ( $family === 'openai' ) {
-                    return array(
-                        array( 'model_id' => 'gpt-image-2.5-sunburst', 'label' => 'GPT Image 2.5 Sunburst', 'rank' => 10 ),
-                        array( 'model_id' => 'gpt-image-2.5-flare', 'label' => 'GPT Image 2.5 Flare', 'rank' => 20 ),
-                        array( 'model_id' => 'gpt-image-2', 'label' => 'GPT Image 2', 'rank' => 30 ),
-                    );
-                }
-
-                return array();
-            }
-
+            $family = $this->provider_family( $provider_id, $provider_name );
+            $image = $this->normalize_capability( $capability ) === 'image' || sanitize_key( (string) $task ) === 'image_generation';
+            $ids = array();
             if ( $family === 'google' ) {
-                return array(
-                    array( 'model_id' => 'gemini-3.8-flash', 'label' => 'Gemini 3.8 Flash', 'rank' => 10 ),
-                    array( 'model_id' => 'gemini-3.7-flash', 'label' => 'Gemini 3.7 Flash', 'rank' => 20 ),
-                    array( 'model_id' => 'gemini-3.6-flash', 'label' => 'Gemini 3.6 Flash', 'rank' => 20 ),
-                    array( 'model_id' => 'gemini-3.5-flash', 'label' => 'Gemini 3.5 Flash', 'rank' => 30 ),
-                    array( 'model_id' => 'gemini-3.5-flash-lite', 'label' => 'Gemini 3.5 Flash-Lite', 'rank' => 40 ),
-                    array( 'model_id' => 'gemini-3.1-flash-lite', 'label' => 'Gemini 3.1 Flash-Lite', 'rank' => 50 ),
+                $ids = $image ? array(
+                    'gemini-3-pro-image', 'gemini-nano-banana-2.1', 'gemini-3.1-flash-image',
+                    'gemini-3.1-flash-lite-image', 'gemini-2.5-flash-image',
+                ) : array(
+                    'gemini-3.1-pro-preview', 'gemini-3.8-flash', 'gemini-3.7-flash',
+                    'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite',
+                    'gemini-3.1-flash-lite', 'gemini-3-flash-preview', 'gemini-2.5-pro', 'gemini-2.5-flash',
+                );
+            } elseif ( $family === 'openai' ) {
+                $ids = $image ? array(
+                    'gpt-image-2.5-sunburst', 'gpt-image-2.5-flare', 'gpt-image-2',
+                ) : array(
+                    'gpt-6-astra', 'gpt-6.1-sol', 'gpt-6-luna', 'gpt-5.6-sol', 'gpt-5.6',
+                    'gpt-5.5', 'gpt-5.4', 'gpt-5.4-mini', 'gpt-4.1',
+                );
+            } elseif ( $family === 'anthropic' && ! $image ) {
+                $ids = array(
+                    'claude-opus-5', 'claude-sonnet-5', 'claude-fable-5',
+                    'claude-opus-4-8', 'claude-opus-4-7', 'claude-opus-4-6',
+                    'claude-sonnet-4-6', 'claude-haiku-4-5-20251001',
                 );
             }
-
-            if ( $family === 'openai' ) {
-                return array(
-                    array( 'model_id' => 'gpt-6.1-sol', 'label' => 'GPT-6.1 Sol', 'rank' => 10 ),
-                    array( 'model_id' => 'gpt-6-astra', 'label' => 'GPT-6 Astra', 'rank' => 20 ),
-                    array( 'model_id' => 'gpt-6-luna', 'label' => 'GPT-6 Luna', 'rank' => 30 ),
-                    array( 'model_id' => 'gpt-5.6-sol', 'label' => 'GPT-5.6 Sol', 'rank' => 40 ),
-                    array( 'model_id' => 'gpt-5.6-terra', 'label' => 'GPT-5.6 Terra', 'rank' => 20 ),
-                    array( 'model_id' => 'gpt-5.6-luna', 'label' => 'GPT-5.6 Luna', 'rank' => 30 ),
-                );
+            $result = array();
+            foreach ( $ids as $index => $id ) {
+                $result[] = array( 'model_id' => $id, 'label' => $this->friendly_model_label( $id ), 'rank' => $index + 1 );
             }
-
-            if ( $family === 'anthropic' ) {
-                return array(
-                    array( 'model_id' => 'claude-sonnet-5-5', 'label' => 'Claude Sonnet 5.5', 'rank' => 10 ),
-                    array( 'model_id' => 'claude-opus-5-5', 'label' => 'Claude Opus 5.5', 'rank' => 20 ),
-                    array( 'model_id' => 'claude-fable-5-1', 'label' => 'Claude Fable 5.1', 'rank' => 30 ),
-                    array( 'model_id' => 'claude-haiku-5-5', 'label' => 'Claude Haiku 5.5', 'rank' => 40 ),
-                    array( 'model_id' => 'claude-fable-5', 'label' => 'Claude Fable 5', 'rank' => 50 ),
-                    array( 'model_id' => 'claude-opus-5', 'label' => 'Claude Opus 5', 'rank' => 20 ),
-                    array( 'model_id' => 'claude-sonnet-5', 'label' => 'Claude Sonnet 5', 'rank' => 30 ),
-                    array( 'model_id' => 'claude-haiku-4-5-20251001', 'label' => 'Claude Haiku 4.5', 'rank' => 40 ),
-                );
-            }
-
-            return array();
+            return $result;
         }
 
         private function provider_family( $provider_id, $provider_name ) {
@@ -1060,93 +1218,29 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
         }
 
         private function curated_model_rank( $provider_id, $provider_name, $model_id, $capability, $task ) {
-            $family     = $this->provider_family( $provider_id, $provider_name );
-            $model      = strtolower( (string) $model_id );
-            $capability = $this->normalize_capability( $capability );
-            $task       = sanitize_key( (string) $task );
-
-            if ( $family === '' ) {
+            $model = strtolower( (string) $model_id );
+            if ( ! $this->model_is_suitable_for_capability( $model, $capability ) ) {
                 return false;
             }
-
-            if ( preg_match( '/(?:embedding|embed|tts|speech|audio|realtime|transcrib|moderation|search|deprecated|retired)/', $model ) ) {
-                return false;
-            }
-
-            if ( $capability === 'image' || $task === 'image_generation' ) {
-                if ( $family === 'openai' ) {
-                    $image_ranks = array( 'gpt-image-2.5-sunburst' => 10, 'gpt-image-2.5-flare' => 20, 'gpt-image-2' => 30 );
-                    return isset( $image_ranks[ $model ] ) ? $image_ranks[ $model ] : false;
+            foreach ( $this->curated_models_for_provider( $provider_id, $provider_name, $capability, $task ) as $entry ) {
+                if ( $entry['model_id'] === $model ) {
+                    return (int) $entry['rank'];
                 }
+            }
+            return 500; // New model in connector metadata, not yet in Yamandu's reference list.
+        }
 
-                if ( $family === 'google' ) {
-                    $image_ranks = array(
-                        'gemini-nano-banana-2.1'      => 5,
-                        'gemini-3.1-flash-image'      => 10,
-                        'gemini-3.1-flash-lite-image' => 20,
-                        'gemini-3-pro-image'           => 30,
-                        'gemini-2.5-flash-image'       => 40,
-                    );
-                    return isset( $image_ranks[ $model ] ) ? $image_ranks[ $model ] : false;
-                }
-
+        private function model_is_suitable_for_capability( $model, $capability ) {
+            $model = strtolower( (string) $model );
+            if ( $model === '' ) {
                 return false;
             }
-
-            if ( strpos( $model, 'image' ) !== false || strpos( $model, 'imagen' ) !== false || strpos( $model, 'dall-e' ) !== false || strpos( $model, 'dalle' ) !== false ) {
-                return false;
+            if ( $this->normalize_capability( $capability ) === 'image' ) {
+                // The provider's image capability metadata is authoritative: future
+                // image brands may not have "image" in their model IDs.
+                return true;
             }
-
-            if ( $family === 'openai' ) {
-                $openai_ranks = array(
-                    'gpt-6.1-sol'   => 10,
-                    'gpt-6-astra'   => 20,
-                    'gpt-6-luna'    => 30,
-                    'gpt-5.6-sol'   => 40,
-                    'gpt-5.6'       => 11,
-                    'gpt-5.6-terra' => 20,
-                    'gpt-5.6-luna'  => 30,
-                    'gpt-5.5'       => 60,
-                    'gpt-5.4'       => 70,
-                    'gpt-5.4-mini'  => 80,
-                    'gpt-5'         => 90,
-                    'gpt-4.1'       => 100,
-                );
-                return isset( $openai_ranks[ $model ] ) ? $openai_ranks[ $model ] : false;
-            }
-
-            if ( $family === 'google' ) {
-                $google_ranks = array(
-                    'gemini-3.8-flash'       => 10,
-                    'gemini-3.7-flash'       => 20,
-                    'gemini-3.6-flash'       => 20,
-                    'gemini-3.5-flash'       => 30,
-                    'gemini-3.5-flash-lite'  => 40,
-                    'gemini-3.1-flash-lite'  => 50,
-                    'gemini-3.1-pro-preview' => 60,
-                    'gemini-3-flash-preview' => 70,
-                    'gemini-2.5-pro'         => 80,
-                    'gemini-2.5-flash'       => 90,
-                );
-                return isset( $google_ranks[ $model ] ) ? $google_ranks[ $model ] : false;
-            }
-
-            if ( $family === 'anthropic' ) {
-                $anthropic_ranks = array(
-                    'claude-sonnet-5-5'          => 10,
-                    'claude-opus-5-5'            => 20,
-                    'claude-fable-5-1'           => 30,
-                    'claude-haiku-5-5'           => 40,
-                    'claude-fable-5'              => 50,
-                    'claude-opus-5'               => 20,
-                    'claude-sonnet-5'             => 30,
-                    'claude-haiku-4-5-20251001'   => 40,
-                    'claude-haiku-4-5'             => 41,
-                );
-                return isset( $anthropic_ranks[ $model ] ) ? $anthropic_ranks[ $model ] : false;
-            }
-
-            return false;
+            return ! preg_match( '/(?:embedding|embed|tts|speech|audio|realtime|transcrib|moderation|^imagen-|image-|banana|live|video)/', $model );
         }
 
         private function sort_curated_model_items( $items ) {
@@ -1165,29 +1259,6 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
             );
 
             return $items;
-        }
-
-        private function limit_curated_model_items( $items, $capability, $task ) {
-            $limit = $this->normalize_capability( $capability ) === 'image' || sanitize_key( (string) $task ) === 'image_generation' ? 6 : 5;
-            $seen  = array();
-            $out   = array();
-
-            foreach ( $items as $item ) {
-                $provider = isset( $item['provider_id'] ) ? (string) $item['provider_id'] : '';
-                if ( $provider === '' ) {
-                    $provider = 'unknown';
-                }
-                if ( ! isset( $seen[ $provider ] ) ) {
-                    $seen[ $provider ] = 0;
-                }
-                if ( $seen[ $provider ] >= $limit ) {
-                    continue;
-                }
-                $seen[ $provider ]++;
-                $out[] = $item;
-            }
-
-            return $out;
         }
 
         private function friendly_provider_label( $provider_id, $provider_name ) {
@@ -1259,11 +1330,17 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
                 }
 
                 $value = $this->sanitize_model( (string) $item['value'] );
-                if ( $value === '' || isset( $seen[ $value ] ) ) {
+                if ( $value === '' ) {
                     continue;
                 }
-
-                $seen[ $value ] = true;
+                if ( isset( $seen[ $value ] ) ) {
+                    $existing = $seen[ $value ];
+                    if ( ! empty( $item['verified'] ) && empty( $out[ $existing ]['verified'] ) ) {
+                        $out[ $existing ] = $item;
+                    }
+                    continue;
+                }
+                $seen[ $value ] = count( $out );
                 $item['value'] = $value;
                 $out[] = $item;
             }
@@ -1370,6 +1447,14 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
                 return $error;
             }
 
+            if ( $this->is_connector_timeout_error( $error ) ) {
+                return new WP_Error(
+                    'yamandu_ai_request_timeout',
+                    __( 'The AI provider did not respond before the request deadline. Your model selection was preserved. For long articles with Pro models, the hosting PHP/web-server time limits may also need to allow at least 180 seconds; you may retry after checking that no draft was created.', 'yamandu-native-ai-content-creator' ),
+                    array( 'original_code' => $error->get_error_code(), 'original_message' => $error->get_error_message() )
+                );
+            }
+
             if ( $this->is_connector_authentication_error( $error ) ) {
                 return new WP_Error(
                     'yamandu_connector_authentication_failed',
@@ -1387,6 +1472,18 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
             }
 
             return $error;
+        }
+
+        private function is_connector_timeout_error( $error ) {
+            if ( ! is_wp_error( $error ) ) {
+                return false;
+            }
+            $code = strtolower( (string) $error->get_error_code() );
+            $message = strtolower( (string) $error->get_error_message() );
+            return strpos( $code, 'timeout' ) !== false
+                || strpos( $message, 'curl error 28' ) !== false
+                || strpos( $message, 'operation timed out' ) !== false
+                || strpos( $message, 'timed out after' ) !== false;
         }
 
         private function is_connector_authentication_error( $error ) {
@@ -1413,6 +1510,16 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
         private function legacy_fallback_after_connector_error( $connector_error, $prompt, $schema, $args, $type ) {
             if ( ! is_wp_error( $connector_error ) || ! $this->legacy_configured() ) {
                 return null;
+            }
+            // Do not duplicate an expensive request when its result may simply
+            // be delayed, nor use a second paid provider to evade rate limits.
+            if ( $this->is_connector_timeout_error( $connector_error )
+                || in_array( $this->error_status_code( $connector_error ), array( 429, 500, 502, 503, 504 ), true ) ) {
+                return null;
+            }
+            $capability = $type === 'image' ? 'image' : 'text';
+            if ( $this->get_model_preference_value_from_args( $args, $capability ) !== '' ) {
+                return null; // A manually selected model must not be silently replaced.
             }
 
             if ( $type === 'json' ) {

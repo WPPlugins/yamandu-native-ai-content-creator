@@ -104,6 +104,14 @@ if ( ! class_exists( 'YAMANDU_API_Client' ) ) {
             }
 
             if ( is_wp_error( $res ) ) {
+                $message = strtolower( (string) $res->get_error_message() );
+                if ( strpos( $message, 'curl error 28' ) !== false || strpos( $message, 'timed out' ) !== false ) {
+                    return new WP_Error(
+                        'yamandu_ai_request_timeout',
+                        __( 'The Google AI request timed out. Your settings were preserved. For long articles, check that your server allows long PHP and reverse-proxy requests before retrying.', 'yamandu-native-ai-content-creator' ),
+                        array( 'original_code' => $res->get_error_code(), 'original_message' => $res->get_error_message() )
+                    );
+                }
                 return $res;
             }
 
@@ -452,6 +460,7 @@ if ( ! class_exists( 'YAMANDU_API_Client' ) ) {
             }
 
             $allowed = array(
+                'gemini-nano-banana-2.1',
                 'gemini-3.1-flash-image',
                 'gemini-3.1-flash-lite-image',
                 'gemini-3-pro-image',
@@ -692,7 +701,7 @@ if ( ! class_exists( 'YAMANDU_API_Client' ) ) {
         public function get_available_gemini_models( $force_refresh = false, $api_key = '' ) {
             $api_key   = is_string( $api_key ) ? trim( $api_key ) : '';
             $hash      = $api_key !== '' ? substr( hash( 'sha256', $api_key ), 0, 12 ) : 'no_key';
-            $cache_key = 'yamandu_gemini_models_' . $hash;
+            $cache_key = 'yamandu_gemini_models_131_' . $hash;
             $cached    = get_transient( $cache_key );
 
             if ( ! $force_refresh && is_array( $cached ) && ! empty( $cached ) ) {
@@ -735,34 +744,42 @@ if ( ! class_exists( 'YAMANDU_API_Client' ) ) {
             }
 
             $models = array();
-
-            if ( isset( $res['models'] ) && is_array( $res['models'] ) ) {
-                foreach ( $res['models'] as $m ) {
-                    if ( ! is_array( $m ) ) {
-                        continue;
+            $pages  = 0;
+            $seen_tokens = array();
+            do {
+                if ( isset( $res['models'] ) && is_array( $res['models'] ) ) {
+                    foreach ( $res['models'] as $m ) {
+                        if ( ! is_array( $m ) || empty( $m['name'] ) || ! is_string( $m['name'] ) ) {
+                            continue;
+                        }
+                        $name = preg_replace( '#^models/#', '', trim( $m['name'] ) );
+                        $methods = isset( $m['supportedGenerationMethods'] ) && is_array( $m['supportedGenerationMethods'] ) ? $m['supportedGenerationMethods'] : array();
+                        if ( ! empty( $methods ) && ! in_array( 'generateContent', $methods, true ) ) {
+                            continue;
+                        }
+                        // Image, audio, live and embedding models cannot return an editorial text post.
+                        if ( strpos( $name, 'gemini-' ) !== 0 || preg_match( '/(?:image|banana|audio|live|tts|transcrib|embed|video)/i', $name ) ) {
+                            continue;
+                        }
+                        $models[] = $name;
                     }
-
-                    $name = isset( $m['name'] ) && is_string( $m['name'] ) ? trim( $m['name'] ) : '';
-                    if ( $name === '' ) {
-                        continue;
-                    }
-
-                    $name = preg_replace( '#^models/#', '', $name );
-
-                    $methods = isset( $m['supportedGenerationMethods'] ) && is_array( $m['supportedGenerationMethods'] ) ? $m['supportedGenerationMethods'] : array();
-                    if ( ! empty( $methods ) && ! in_array( 'generateContent', $methods, true ) ) {
-                        continue;
-                    }
-
-                    $models[] = $name;
                 }
-            }
-
+                $pages++;
+                $token = isset( $res['nextPageToken'] ) ? trim( (string) $res['nextPageToken'] ) : '';
+                if ( $token === '' || isset( $seen_tokens[ $token ] ) || $pages >= 10 ) {
+                    break;
+                }
+                $seen_tokens[ $token ] = true;
+                $res = $this->gemini_api_request(
+                    'models?pageToken=' . rawurlencode( $token ),
+                    array(),
+                    array( 'api_key' => $api_key, 'timeout' => 30, 'version' => 'v1beta', 'method' => 'GET' )
+                );
+                if ( is_wp_error( $res ) ) {
+                    break; // The models returned so far are still valid.
+                }
+            } while ( true );
             $models = array_values( array_unique( array_filter( $models ) ) );
-
-            $allowed_models = $this->allowed_gemini_text_models();
-            $models         = array_values( array_intersect( $allowed_models, $models ) );
-
             if ( empty( $models ) ) {
                 $models = $this->allowed_gemini_text_models();
             }

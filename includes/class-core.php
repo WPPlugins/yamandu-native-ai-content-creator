@@ -41,6 +41,7 @@ if ( ! class_exists( 'YAMANDU_Core' ) ) {
                 YAMANDU_PATH . 'includes/class-utils.php',
                 YAMANDU_PATH . 'includes/class-api-client.php',
                 YAMANDU_PATH . 'includes/class-ai-gateway.php',
+                YAMANDU_PATH . 'includes/class-readability.php',
                 YAMANDU_PATH . 'includes/class-generator.php',
                 YAMANDU_PATH . 'includes/class-ajax.php',
                 YAMANDU_PATH . 'admin/class-admin.php',

@@ -194,6 +194,14 @@ if ( ! class_exists( 'YAMANDU_Utils' ) ) {
             $model = is_string( $model ) ? $model : '';
             $model = trim( $model );
             $model = preg_replace( '/[^a-zA-Z0-9._:-]/', '', $model );
+            // Migrate deprecated selections on read without resetting user settings.
+            // This is an exact alias; Flash-Lite remains a distinct model.
+            if ( $model === 'gemini-3.5-flash' ) {
+                return 'gemini-3.6-flash';
+            }
+            if ( substr( $model, -strlen( ':gemini-3.5-flash' ) ) === ':gemini-3.5-flash' ) {
+                return substr( $model, 0, -strlen( 'gemini-3.5-flash' ) ) . 'gemini-3.6-flash';
+            }
             return $model;
         }
 

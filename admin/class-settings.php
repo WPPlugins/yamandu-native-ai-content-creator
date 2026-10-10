@@ -625,7 +625,6 @@ if ( ! class_exists( 'YAMANDU_Settings' ) ) {
                 'gemini-3.8-flash'      => __( 'Gemini 3.8 Flash', 'yamandu-native-ai-content-creator' ),
                 'gemini-3.7-flash'      => __( 'Gemini 3.7 Flash', 'yamandu-native-ai-content-creator' ),
                 'gemini-3.6-flash'      => __( 'Gemini 3.6 Flash', 'yamandu-native-ai-content-creator' ),
-                'gemini-3.5-flash'      => __( 'Gemini 3.5 Flash', 'yamandu-native-ai-content-creator' ),
                 'gemini-3.5-flash-lite' => __( 'Gemini 3.5 Flash-Lite', 'yamandu-native-ai-content-creator' ),
                 'gemini-3.1-flash-lite' => __( 'Gemini 3.1 Flash-Lite', 'yamandu-native-ai-content-creator' ),
                 'gemini-3.1-pro-preview'=> __( 'Gemini 3.1 Pro Preview', 'yamandu-native-ai-content-creator' ),

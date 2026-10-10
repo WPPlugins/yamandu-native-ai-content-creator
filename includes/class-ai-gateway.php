@@ -1108,7 +1108,11 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
                 }
 
                 foreach ( $models as $model ) {
-                    $model_id = $this->sanitize_model( $this->metadata_value( $model, 'getId', 'id' ) );
+                    $raw_model_id = (string) $this->metadata_value( $model, 'getId', 'id' );
+                    if ( preg_replace( '#^models/#', '', $raw_model_id ) === 'gemini-3.5-flash' ) {
+                        continue;
+                    }
+                    $model_id = $this->sanitize_model( $raw_model_id );
                     if ( $model_id === '' ) {
                         continue;
                     }
@@ -1179,7 +1183,7 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
                     'gemini-3.1-flash-lite-image', 'gemini-2.5-flash-image',
                 ) : array(
                     'gemini-3.1-pro-preview', 'gemini-3.8-flash', 'gemini-3.7-flash',
-                    'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite',
+                    'gemini-3.6-flash', 'gemini-3.5-flash-lite',
                     'gemini-3.1-flash-lite', 'gemini-3-flash-preview', 'gemini-2.5-pro', 'gemini-2.5-flash',
                 );
             } elseif ( $family === 'openai' ) {
@@ -1666,7 +1670,8 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
                     return $utils->sanitize_model( $model );
                 }
             }
-            return preg_replace( '/[^a-zA-Z0-9._:-]/', '', $model );
+            $model = preg_replace( '/[^a-zA-Z0-9._:-]/', '', $model );
+            return $model === 'gemini-3.5-flash' ? 'gemini-3.6-flash' : $model;
         }
 
         private function assert_third_party_requests_enabled() {

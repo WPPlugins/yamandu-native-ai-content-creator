@@ -68,7 +68,7 @@ if ( ! class_exists( 'YAMANDU_API_Client' ) ) {
             if ( is_object( $this->utils ) && method_exists( $this->utils, 'sanitize_model' ) ) {
                 $model = $this->utils->sanitize_model( $model );
             }
-            return $model;
+            return $model === 'gemini-3.5-flash' ? 'gemini-3.6-flash' : $model;
         }
 
         private function request_json( $method, $url, $body = null, $headers = array(), $timeout = 60 ) {
@@ -640,7 +640,7 @@ if ( ! class_exists( 'YAMANDU_API_Client' ) ) {
             );
 
             if ( is_wp_error( $res ) ) {
-                $fallback_model = 'gemini-3.5-flash';
+                $fallback_model = 'gemini-3.6-flash';
 
                 if ( $model_try !== $fallback_model ) {
                     $res2 = $this->call_gemini_api(
@@ -688,7 +688,6 @@ if ( ! class_exists( 'YAMANDU_API_Client' ) ) {
                 'gemini-3.8-flash',
                 'gemini-3.7-flash',
                 'gemini-3.6-flash',
-                'gemini-3.5-flash',
                 'gemini-3.5-flash-lite',
                 'gemini-3.1-flash-lite',
                 'gemini-3.1-pro-preview',
@@ -701,11 +700,11 @@ if ( ! class_exists( 'YAMANDU_API_Client' ) ) {
         public function get_available_gemini_models( $force_refresh = false, $api_key = '' ) {
             $api_key   = is_string( $api_key ) ? trim( $api_key ) : '';
             $hash      = $api_key !== '' ? substr( hash( 'sha256', $api_key ), 0, 12 ) : 'no_key';
-            $cache_key = 'yamandu_gemini_models_131_' . $hash;
+            $cache_key = 'yamandu_gemini_models_132_' . $hash;
             $cached    = get_transient( $cache_key );
 
             if ( ! $force_refresh && is_array( $cached ) && ! empty( $cached ) ) {
-                return $cached;
+                return array_values( array_diff( $cached, array( 'gemini-3.5-flash' ) ) );
             }
 
             $res = $this->gemini_api_request(
@@ -761,7 +760,9 @@ if ( ! class_exists( 'YAMANDU_API_Client' ) ) {
                         if ( strpos( $name, 'gemini-' ) !== 0 || preg_match( '/(?:image|banana|audio|live|tts|transcrib|embed|video)/i', $name ) ) {
                             continue;
                         }
-                        $models[] = $name;
+                        if ( $name !== 'gemini-3.5-flash' ) {
+                            $models[] = $name;
+                        }
                     }
                 }
                 $pages++;

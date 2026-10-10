@@ -971,7 +971,7 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
         private function normalize_gemini_model_id( $model ) {
             $model = trim( (string) $model );
             $model = preg_replace( '#^models/#', '', $model );
-            return $model;
+            return $model === 'gemini-3.5-flash' ? 'gemini-3.6-flash' : $model;
         }
 
         private function hash_api_key( $api_key ) {
@@ -1034,7 +1034,7 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
                 }
             }
 
-            return array( 'gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite' );
+            return array( 'gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite' );
         }
 
         private function pick_preferred_gemini_model( $models ) {
@@ -1048,7 +1048,6 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
                 'gemini-3.8-flash',
                 'gemini-3.7-flash',
                 'gemini-3.6-flash',
-                'gemini-3.5-flash',
                 'gemini-3.5-flash-lite',
                 'gemini-3.1-flash-lite',
             );

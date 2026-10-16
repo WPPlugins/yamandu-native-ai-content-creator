@@ -1135,3 +1135,12 @@ msgstr "para adicionar sua chave."
 msgid "unavailable"
 msgstr ""
 
+
+msgid "The AI provider returned no usable content."
+msgstr "O provedor de IA não retornou conteúdo utilizável."
+
+msgid "Google did not generate this image because the request or output was blocked. Review the image brief."
+msgstr "O Google bloqueou a solicitação ou o resultado da imagem. Revise a descrição da imagem."
+
+msgid "Google returned no usable generated image. Try again or select another image model."
+msgstr "O Google não retornou uma imagem utilizável. Tente novamente ou escolha outro modelo de imagem."

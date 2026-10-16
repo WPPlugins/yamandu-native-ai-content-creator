@@ -208,6 +208,20 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
                 return new WP_Error( 'yamandu_connector_text_error', $e->getMessage() );
             }
 
+            if ( $this->is_missing_google_content_error( $output ) ) {
+                // Some Google models spend a short cap on reasoning without
+                // emitting visible text. Rebuild the prompt once with room.
+                $retry_args = is_array( $args ) ? $args : array();
+                $retry_args['max_tokens'] = min( 16384, max( 4096, absint( $retry_args['max_tokens'] ?? 0 ) ) );
+                $retry_builder = $this->build_ai_prompt( $prompt, $retry_args );
+                if ( ! is_wp_error( $retry_builder ) ) {
+                    try {
+                        $output = $this->generate_connector_text_checked( $retry_builder, $retry_args );
+                    } catch ( Throwable $e ) {
+                        $output = new WP_Error( 'yamandu_connector_text_error', $e->getMessage() );
+                    }
+                }
+            }
             if ( is_wp_error( $output ) ) {
                 return $output;
             }
@@ -246,7 +260,52 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
                 }
             }
 
-            return $this->connector_generate_json_once( $prompt, $schema, $args );
+            // The Google connector may throw before it can decode an otherwise
+            // successful HTTP response lacking candidates[0].content. Retry only
+            // that structural failure (not auth, safety, quota or timeouts).
+            // Honor fixed model selections; Automatic may try one other model.
+            $attempts = $this->text_generation_attempt_args( $args, $task );
+            $selected = $this->get_model_preference_value_from_args( $args, 'text' );
+            if ( $selected === '' ) {
+                // Prefer the AI Client's own automatic routing on the first pass.
+                array_unshift( $attempts, $args );
+            }
+            $last_error = null;
+            foreach ( array_slice( $attempts, 0, $selected !== '' ? 1 : 2 ) as $attempt_args ) {
+                $result = $this->connector_generate_json_once( $prompt, $schema, $attempt_args );
+                if ( ! $this->is_missing_google_content_error( $result ) ) {
+                    return $result;
+                }
+                $last_error = $result;
+                // Reasoning tokens can exhaust a small JSON budget with no
+                // visible output; give short structured responses room to fit.
+                $retry_args = $attempt_args;
+                $retry_args['max_tokens'] = min( 16384, max( 4096, absint( $args['max_tokens'] ?? 0 ) ) );
+                $result = $this->connector_generate_json_once( $prompt, $schema, $retry_args );
+                if ( ! $this->is_missing_google_content_error( $result ) ) {
+                    return $result;
+                }
+                $last_error = $result;
+            }
+            return is_wp_error( $last_error ) ? $last_error : new WP_Error(
+                'yamandu_empty_text_response',
+                __( 'The AI provider returned no usable content.', 'yamandu-native-ai-content-creator' )
+            );
+        }
+
+        /** Only retry missing output structures; do not bypass safety or quota controls. */
+        private function is_missing_google_content_error( $error ) {
+            if ( ! is_wp_error( $error ) ) {
+                return false;
+            }
+            if ( $this->is_connector_timeout_error( $error )
+                || in_array( $this->error_status_code( $error ), array( 401, 403, 429, 500, 502, 503, 504 ), true ) ) {
+                return false;
+            }
+            $message = strtolower( (string) $error->get_error_message() );
+            return strpos( $message, 'candidates[0].content' ) !== false
+                || strpos( $message, 'missing the candidates' ) !== false
+                || in_array( (string) $error->get_error_code(), array( 'yamandu_empty_text_response', 'yamandu_image_result_empty', 'yamandu_no_generated_image' ), true );
         }
 
         private function connector_generate_json_once( $prompt, $schema, $args = array() ) {
@@ -545,7 +604,7 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
             $attempts = $this->image_generation_attempt_args( $args );
             $last_error = null;
 
-            foreach ( $attempts as $attempt_args ) {
+            foreach ( array_slice( $attempts, 0, 3 ) as $attempt_args ) {
                 $builder = $this->build_ai_prompt( $prompt, $attempt_args );
                 if ( is_wp_error( $builder ) ) {
                     $last_error = $builder;
@@ -559,11 +618,30 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
                 }
 
                 if ( ! is_wp_error( $file ) ) {
-                    return $this->file_to_image_array( $file );
+                    $file = $this->file_to_image_array( $file );
+                    if ( ! is_wp_error( $file ) ) {
+                        return $file;
+                    }
                 }
 
                 $last_error = $file;
-                if ( ! $this->should_retry_image_generation_with_next_model( $file ) ) {
+                if ( $this->is_missing_google_content_error( $file ) ) {
+                    // One bounded retry for a missing image candidate, using
+                    // the same requested model; never change a manual choice.
+                    try {
+                        $retry_file = $this->generate_connector_image_checked( $builder, $attempt_args );
+                    } catch ( Throwable $e ) {
+                        $retry_file = new WP_Error( 'yamandu_connector_image_error', $e->getMessage() );
+                    }
+                    if ( ! is_wp_error( $retry_file ) ) {
+                        $retry_file = $this->file_to_image_array( $retry_file );
+                        if ( ! is_wp_error( $retry_file ) ) {
+                            return $retry_file;
+                        }
+                    }
+                    $last_error = $retry_file;
+                }
+                if ( ! $this->should_retry_image_generation_with_next_model( $last_error ) ) {
                     break;
                 }
             }
@@ -614,7 +692,8 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
             }
 
             $status = $this->error_status_code( $error );
-            return in_array( $status, array( 400, 404 ), true );
+            return in_array( $status, array( 400, 404 ), true )
+                || $this->is_missing_google_content_error( $error );
         }
 
         private function error_status_code( $error ) {

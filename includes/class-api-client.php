@@ -416,7 +416,23 @@ if ( ! class_exists( 'YAMANDU_API_Client' ) ) {
                 return $res;
             }
 
-            return $this->extract_generated_image_from_response( $res );
+            $image = $this->extract_generated_image_from_response( $res );
+            if ( ! is_wp_error( $image ) || $image->get_error_code() !== 'yamandu_no_generated_image' ) {
+                return $image;
+            }
+            // The direct Google API occasionally returns a completed but empty
+            // candidate. A single retry may recover it; blocked content is not retried.
+            $retry = $this->gemini_api_request(
+                'models/' . rawurlencode( $model ) . ':generateContent',
+                $payload,
+                array(
+                    'api_key' => is_array( $args ) && array_key_exists( 'api_key', $args ) ? $args['api_key'] : '',
+                    'timeout' => is_array( $args ) && array_key_exists( 'timeout', $args ) ? $args['timeout'] : 120,
+                    'version' => is_array( $args ) && array_key_exists( 'version', $args ) ? $args['version'] : 'v1beta',
+                    'method' => 'POST',
+                )
+            );
+            return is_wp_error( $retry ) ? $retry : $this->extract_generated_image_from_response( $retry );
         }
 
         private function call_imagen_generation_api( $prompt, $model, $args = array() ) {
@@ -575,7 +591,16 @@ if ( ! class_exists( 'YAMANDU_API_Client' ) ) {
                 }
             }
 
-            return new WP_Error( 'yamandu_no_generated_image', __( 'The remote service did not return an image.', 'yamandu-native-ai-content-creator' ) );
+            $reason = strtoupper( (string) ( $res['candidates'][0]['finishReason'] ?? '' ) );
+            $blocked = strtoupper( (string) ( $res['promptFeedback']['blockReason'] ?? '' ) );
+            if ( $blocked !== '' || in_array( $reason, array( 'SAFETY', 'IMAGE_SAFETY', 'BLOCKLIST', 'PROHIBITED_CONTENT', 'RECITATION', 'SPII' ), true ) ) {
+                return new WP_Error( 'yamandu_image_generation_blocked',
+                    __( 'Google did not generate this image because the request or output was blocked. Review the image brief.', 'yamandu-native-ai-content-creator' ),
+                    array( 'finish_reason' => $reason, 'block_reason' => $blocked ) );
+            }
+            return new WP_Error( 'yamandu_no_generated_image',
+                __( 'Google returned no usable generated image. Try again or select another image model.', 'yamandu-native-ai-content-creator' ),
+                array( 'finish_reason' => $reason ) );
         }
 
         public function call_vision_api( $image_content_base64, $features = array(), $image_context = array(), $args = array() ) {

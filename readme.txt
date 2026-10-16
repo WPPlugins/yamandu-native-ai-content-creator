@@ -4,7 +4,7 @@ Tags: ai content, ai writer, image generator, alt text, openai
 Requires at least: 5.8
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.3.2
+Stable tag: 1.3.3
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -168,6 +168,11 @@ No. Yamandu focuses on AI-assisted content creation, image generation, image tit
 By default, uninstall preserves plugin data. Administrators can enable data removal on uninstall in the settings page.
 
 == Changelog ==
+
+= 1.3.3 =
+
+* Recover bounded missing-candidate responses from the Google WordPress connector without overriding explicitly chosen models, timeouts, or safety/rate limits.
+* Detect blocked or empty direct-Gemini image output and retry only potentially recoverable missing-image responses.
 
 = 1.3.2 =
 

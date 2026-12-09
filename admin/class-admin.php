@@ -13,6 +13,8 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
         private $generator;
         private $ai_gateway;
         private $menu_slug = 'yamandu-settings';
+        private $settings_hook = '';
+        private $parent_hook = '';
 
         public function __construct( $core ) {
             $this->core      = $core;
@@ -21,6 +23,7 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
             $this->ai_gateway = is_object( $core ) && method_exists( $core, 'ai_gateway' ) ? $core->ai_gateway() : null;
 
             add_action( 'admin_menu', array( $this, 'add_admin_menu' ) );
+            add_action( 'admin_init', array( $this, 'redirect_legacy_settings_page' ) );
             add_action( 'admin_notices', array( $this, 'admin_notice_missing_consent' ) );
             add_action( 'admin_notices', array( $this, 'admin_notice_missing_key' ) );
             add_action( 'admin_notices', array( $this, 'admin_notice_action_results' ) );
@@ -44,13 +47,58 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
         }
 
         public function add_admin_menu() {
-            add_options_page(
-                __( 'Yamandu', 'yamandu-native-ai-content-creator' ),
-                __( 'Yamandu', 'yamandu-native-ai-content-creator' ),
+            global $menu;
+            $parent = 'native-ai';
+            $exists = false;
+            foreach ( (array) $menu as $item ) {
+                if ( isset( $item[2] ) && $parent === $item[2] ) {
+                    $exists = true;
+                    break;
+                }
+            }
+            if ( ! $exists ) {
+                $icon = 'dashicons-admin-plugins';
+                if ( function_exists( 'wp_is_valid_icon_name' ) && class_exists( 'WP_Icons_Registry' ) && WP_Icons_Registry::get_instance()->is_registered( 'core-admin/plugins' ) ) {
+                    $icon = 'core-admin/plugins';
+                }
+                $hook = add_menu_page( __( 'Native AI', 'yamandu-native-ai-content-creator' ), __( 'Native AI', 'yamandu-native-ai-content-creator' ), 'manage_options', $parent, array( $this, 'render_settings_page' ), $icon, 26 );
+                $this->parent_hook = is_string( $hook ) ? $hook : '';
+            }
+            $hook = add_submenu_page(
+                $parent,
+                __( 'Yamandu Native AI Content Creator', 'yamandu-native-ai-content-creator' ),
+                __( 'Yamandu - Content Creator', 'yamandu-native-ai-content-creator' ),
                 'manage_options',
                 $this->menu_slug,
                 array( $this, 'render_settings_page' )
             );
+            $this->settings_hook = is_string( $hook ) ? $hook : '';
+            if ( $this->parent_hook ) {
+                remove_submenu_page( $parent, $parent );
+            }
+        }
+
+        public function is_settings_hook( $hook ) {
+            return is_string( $hook ) && $hook !== '' && in_array( $hook, array( $this->settings_hook, $this->parent_hook, 'settings_page_' . $this->menu_slug ), true );
+        }
+
+        public function redirect_legacy_settings_page() {
+            global $pagenow;
+            if ( 'options-general.php' !== $pagenow || ! current_user_can( 'manage_options' ) ) {
+                return;
+            }
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only navigation; no state change.
+            $page = isset( $_GET['page'] ) && is_string( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+            if ( $this->menu_slug !== $page ) {
+                return;
+            }
+            $url = $this->get_settings_page_url();
+            // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Preserve the read-only settings confirmation flag.
+            if ( isset( $_GET['settings-updated'] ) && is_string( $_GET['settings-updated'] ) && 'true' === sanitize_key( wp_unslash( $_GET['settings-updated'] ) ) ) {
+                $url = add_query_arg( 'settings-updated', 'true', $url );
+            }
+            wp_safe_redirect( $url );
+            exit;
         }
 
         public function render_settings_page() {
@@ -83,7 +131,7 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
                 'settings_page_' . $this->menu_slug,
             );
 
-            if ( ! in_array( $hook, $allowed_hooks, true ) ) {
+            if ( ! in_array( $hook, $allowed_hooks, true ) && ! $this->is_settings_hook( $hook ) ) {
                 return;
             }
 
@@ -94,7 +142,7 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
                 return;
             }
 
-            $ver = defined( 'YAMANDU_VERSION' ) ? YAMANDU_VERSION : '1.3.3';
+            $ver = defined( 'YAMANDU_VERSION' ) ? YAMANDU_VERSION : '1.4.0';
 
             $css_ver = ( defined( 'YAMANDU_PATH' ) && file_exists( YAMANDU_PATH . 'assets/css/admin.css' ) ) ? (string) filemtime( YAMANDU_PATH . 'assets/css/admin.css' ) : $ver;
             $js_ver  = ( defined( 'YAMANDU_PATH' ) && file_exists( YAMANDU_PATH . 'assets/js/admin.js' ) ) ? (string) filemtime( YAMANDU_PATH . 'assets/js/admin.js' ) : $ver;
@@ -489,7 +537,7 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
             $screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
             $screen_id = is_object( $screen ) && isset( $screen->id ) ? (string) $screen->id : '';
             $allowed = array( 'upload', 'media', 'post', 'settings_page_' . $this->menu_slug );
-            if ( $screen_id !== '' && ! in_array( $screen_id, $allowed, true ) && strpos( $screen_id, 'post' ) === false ) {
+            if ( $screen_id !== '' && ! in_array( $screen_id, $allowed, true ) && ! $this->is_settings_hook( $screen_id ) && strpos( $screen_id, 'post' ) === false ) {
                 return;
             }
 
@@ -539,7 +587,7 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
 
             echo '<div class="notice notice-warning"><p><strong>' . esc_html__( 'Yamandu is currently paused for external requests.', 'yamandu-native-ai-content-creator' ) . '</strong> ';
             echo esc_html__( 'Go to', 'yamandu-native-ai-content-creator' ) . ' ';
-            echo wp_kses( '<a href="' . esc_url( $this->get_settings_page_url() ) . '">' . esc_html__( 'Settings → Yamandu', 'yamandu-native-ai-content-creator' ) . '</a>', array( 'a' => array( 'href' => array() ) ) );
+            echo wp_kses( '<a href="' . esc_url( $this->get_settings_page_url() ) . '">' . esc_html__( 'Native AI → Yamandu', 'yamandu-native-ai-content-creator' ) . '</a>', array( 'a' => array( 'href' => array() ) ) );
             echo ' ' . esc_html__( 'and enable third-party requests to use remote image analysis and metadata generation.', 'yamandu-native-ai-content-creator' );
             echo '</p></div>';
         }
@@ -562,7 +610,7 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
 
             echo '<div class="notice notice-error"><p><strong>' . esc_html__( 'Yamandu needs an AI provider.', 'yamandu-native-ai-content-creator' ) . '</strong> ';
             echo esc_html__( 'Go to', 'yamandu-native-ai-content-creator' ) . ' ';
-            echo wp_kses( '<a href="' . esc_url( $url ) . '">' . esc_html__( 'Settings → Yamandu', 'yamandu-native-ai-content-creator' ) . '</a>', array( 'a' => array( 'href' => array() ) ) );
+            echo wp_kses( '<a href="' . esc_url( $url ) . '">' . esc_html__( 'Native AI → Yamandu', 'yamandu-native-ai-content-creator' ) . '</a>', array( 'a' => array( 'href' => array() ) ) );
             echo ' ' . esc_html( $this->provider_not_configured_message( 'text' ) );
             echo '</p></div>';
         }
@@ -676,7 +724,7 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
         }
 
         private function get_settings_page_url() {
-            return add_query_arg( array( 'page' => $this->menu_slug ), admin_url( 'options-general.php' ) );
+            return add_query_arg( array( 'page' => $this->menu_slug ), admin_url( 'admin.php' ) );
         }
 
         private function bulk_redirect( $redirect_to, $updated, $errors, $last_error ) {
@@ -821,7 +869,7 @@ if ( ! class_exists( 'YAMANDU_Admin' ) ) {
             }
 
             $screen_id = (string) $screen->id;
-            if ( in_array( $screen_id, array( 'upload', 'attachment', 'media', 'settings_page_' . $this->menu_slug ), true ) ) {
+            if ( $this->is_settings_hook( $screen_id ) || in_array( $screen_id, array( 'upload', 'attachment', 'media' ), true ) ) {
                 return true;
             }
 

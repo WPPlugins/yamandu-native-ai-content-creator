@@ -87,6 +87,9 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
             }
 
             foreach ( $this->get_connected_models_for_capability( $capability, $task ) as $candidate ) {
+                if ( ! empty( $candidate['legacy'] ) ) {
+                    continue;
+                }
                 $value = isset( $candidate['value'] ) ? $this->sanitize_model( (string) $candidate['value'] ) : '';
                 if ( $value === '' ) {
                     continue;
@@ -820,7 +823,7 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
             $builder = $this->with_connector_timeout( $builder, $args );
 
             $temperature = array_key_exists( 'temperature', $args ) ? (float) $args['temperature'] : null;
-            if ( $temperature !== null && ! $this->preference_uses_claude_5( $preference ) && ! $this->preference_uses_gemini_3_plus( $preference ) ) {
+            if ( $temperature !== null && ! $this->preference_uses_claude_5( $preference ) && ! $this->preference_uses_gemini_3_plus( $preference ) && ! $this->preference_uses_gpt_6( $preference ) ) {
                 $builder = $builder->using_temperature( $temperature );
             }
 
@@ -955,6 +958,16 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
             }
             foreach ( $models as $model ) {
                 if ( preg_match( '/^gemini-([3-9]|[1-9][0-9])(?:\.|-)/i', (string) $model ) ) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private function preference_uses_gpt_6( $preference ) {
+            $models = isset( $preference['models'] ) ? (array) $preference['models'] : array();
+            foreach ( $models as $model ) {
+                if ( preg_match( '/^gpt-6(?:[.-]|$)/i', (string) $model ) ) {
                     return true;
                 }
             }
@@ -1188,9 +1201,12 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
 
                 foreach ( $models as $model ) {
                     $raw_model_id = (string) $this->metadata_value( $model, 'getId', 'id' );
-                    if ( preg_replace( '#^models/#', '', $raw_model_id ) === 'gemini-3.5-flash' ) {
+                    // Ignore redirected IDs rather than marking their replacement as verified.
+                    $raw_model_id = preg_replace( '#^models/#', '', $raw_model_id );
+                    if ( YAMANDU_Utils::normalize_model_alias( $raw_model_id ) !== $raw_model_id ) {
                         continue;
                     }
+                    $legacy = $this->is_deprecated_registry_model( $provider_id, $provider_name, $raw_model_id );
                     $model_id = $this->sanitize_model( $raw_model_id );
                     if ( $model_id === '' ) {
                         continue;
@@ -1219,6 +1235,7 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
                         'label'       => $model_name,
                         'rank'        => (int) $rank,
                         'verified'    => true,
+                        'legacy'      => $legacy,
                     );
                 }
 
@@ -1258,32 +1275,38 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
             $ids = array();
             if ( $family === 'google' ) {
                 $ids = $image ? array(
-                    'gemini-3-pro-image', 'gemini-nano-banana-2.1', 'gemini-3.1-flash-image',
-                    'gemini-3.1-flash-lite-image', 'gemini-2.5-flash-image',
+                    'gemini-nano-banana-3', 'gemini-nano-banana-2.1', 'gemini-3-pro-image',
+                    'gemini-3.1-flash-image', 'gemini-3.1-flash-lite-image', 'gemini-2.5-flash-image',
                 ) : array(
-                    'gemini-3.1-pro-preview', 'gemini-3.8-flash', 'gemini-3.7-flash',
-                    'gemini-3.6-flash', 'gemini-3.5-flash-lite',
-                    'gemini-3.1-flash-lite', 'gemini-3-flash-preview', 'gemini-2.5-pro', 'gemini-2.5-flash',
+                    'gemini-4-neon', 'gemini-4-carbon', 'gemini-4-hydrogen', 'gemini-3.8-flash',
+                    'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite',
+                    'gemini-3.1-pro-preview', 'gemini-3-flash-preview',
                 );
             } elseif ( $family === 'openai' ) {
                 $ids = $image ? array(
-                    'gpt-image-2.5-sunburst', 'gpt-image-2.5-flare', 'gpt-image-2',
+                    'gpt-image-2.6-sunburst', 'gpt-image-2.6-flare', 'gpt-image-2.5-sunburst', 'gpt-image-2.5-flare', 'gpt-image-2',
                 ) : array(
-                    'gpt-6-astra', 'gpt-6.1-sol', 'gpt-6-luna', 'gpt-5.6-sol', 'gpt-5.6',
-                    'gpt-5.5', 'gpt-5.4', 'gpt-5.4-mini', 'gpt-4.1',
+                    'gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6.2-astra', 'gpt-6-luna',
                 );
             } elseif ( $family === 'anthropic' && ! $image ) {
-                $ids = array(
-                    'claude-opus-5', 'claude-sonnet-5', 'claude-fable-5',
-                    'claude-opus-4-8', 'claude-opus-4-7', 'claude-opus-4-6',
-                    'claude-sonnet-4-6', 'claude-haiku-4-5-20251001',
-                );
+                $ids = array( 'claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5', 'claude-fable-5-2' );
             }
             $result = array();
             foreach ( $ids as $index => $id ) {
                 $result[] = array( 'model_id' => $id, 'label' => $this->friendly_model_label( $id ), 'rank' => $index + 1 );
             }
             return $result;
+        }
+
+        private function is_deprecated_registry_model( $provider_id, $provider_name, $model_id ) {
+            $family = $this->provider_family( $provider_id, $provider_name );
+            if ( $family === 'google' ) {
+                return YAMANDU_Utils::is_legacy_google_model( $model_id );
+            }
+            if ( $family === 'openai' ) {
+                return in_array( $model_id, array( 'gpt-4.1', 'gpt-4.1-mini', 'gpt-4.1-nano', 'gpt-4o', 'gpt-4o-mini', 'gpt-5', 'gpt-5-mini', 'gpt-5-nano', 'gpt-5-pro', 'gpt-5.1', 'gpt-5.4-nano', 'gpt-3.5-turbo', 'gpt-4', 'gpt-4-turbo', 'dall-e-2', 'dall-e-3' ), true );
+            }
+            return false;
         }
 
         private function provider_family( $provider_id, $provider_name ) {
@@ -1323,7 +1346,7 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
                 // image brands may not have "image" in their model IDs.
                 return true;
             }
-            return ! preg_match( '/(?:embedding|embed|tts|speech|audio|realtime|transcrib|moderation|^imagen-|image-|banana|live|video)/', $model );
+            return ! preg_match( '/(?:embedding|embed|tts|speech|audio|realtime|transcrib|moderation|^imagen-|image-|banana|live|video|computer-use|deep-research|robotics|omni)/', $model );
         }
 
         private function sort_curated_model_items( $items ) {
@@ -1750,7 +1773,7 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
                 }
             }
             $model = preg_replace( '/[^a-zA-Z0-9._:-]/', '', $model );
-            return $model === 'gemini-3.5-flash' ? 'gemini-3.6-flash' : $model;
+            return class_exists( 'YAMANDU_Utils' ) ? YAMANDU_Utils::normalize_model_alias( $model ) : ( $model === 'gemini-3.5-flash' ? 'gemini-3.6-flash' : $model );
         }
 
         private function assert_third_party_requests_enabled() {

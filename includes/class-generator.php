@@ -971,7 +971,7 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
         private function normalize_gemini_model_id( $model ) {
             $model = trim( (string) $model );
             $model = preg_replace( '#^models/#', '', $model );
-            return $model === 'gemini-3.5-flash' ? 'gemini-3.6-flash' : $model;
+            return class_exists( 'YAMANDU_Utils' ) ? YAMANDU_Utils::normalize_model_alias( $model ) : ( $model === 'gemini-3.5-flash' ? 'gemini-3.6-flash' : $model );
         }
 
         private function hash_api_key( $api_key ) {
@@ -1034,7 +1034,7 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
                 }
             }
 
-            return array( 'gemini-3.8-flash', 'gemini-3.7-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite' );
+            return array( 'gemini-4-neon', 'gemini-4-hydrogen', 'gemini-4-carbon', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite' );
         }
 
         private function pick_preferred_gemini_model( $models ) {
@@ -1045,8 +1045,10 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
             $models = array_values( array_filter( array_map( 'strval', $models ) ) );
 
             $priority = array(
+                'gemini-4-neon',
+                'gemini-4-hydrogen',
+                'gemini-4-carbon',
                 'gemini-3.8-flash',
-                'gemini-3.7-flash',
                 'gemini-3.6-flash',
                 'gemini-3.5-flash-lite',
                 'gemini-3.1-flash-lite',
@@ -1303,6 +1305,7 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
 
             $context_lines = array(
                 'Site language: ' . $language_tag,
+                'Site date (reference only): ' . wp_date( 'Y-m-d' ),
             );
 
             if ( $post_title !== '' ) {
@@ -1313,7 +1316,7 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
                 $context_lines[] = 'Selected text context: ' . $this->trim_to_word_boundary( $selection, 6000, '' );
             }
 
-            $instruction = "You are helping write native WordPress post content. Write in {$language_tag}. Follow the user's prompt precisely. Return only the generated text, without prefaces, markdown fences, labels, or explanations. Prioritize the reader's specific question, accuracy and editorial usefulness. Distinguish sourced facts from interpretation; never invent quotes, sources, links, credentials or first-hand experience. Include brief, accurately attributed quotations only if supplied, and useful headings or lists only when they improve comprehension. Vary paragraph rhythm, avoid keyword stuffing and generic AI filler. For HTML links, cite only supplied and verified URLs." . ( class_exists( 'YAMANDU_Readability' ) ? YAMANDU_Readability::guidance( $language_tag ) : '' );
+            $instruction = "You are helping write native WordPress post content. Write in {$language_tag}. Follow the user's prompt precisely. Return only the generated text, without prefaces, markdown fences, labels, or explanations. Prioritize the reader's specific question, accuracy and editorial usefulness. Distinguish sourced facts from interpretation; never invent quotes, sources, links, credentials or first-hand experience. Include brief, accurately attributed quotations only if supplied, using bare <q> and </q> tags only in a dedicated paragraph, with blank lines before and after the quote and the precise source named in an adjacent prose paragraph (no attributes or extra quotation marks). Never place a q element inside a prose sentence or line. Return plain text with blank-line paragraph breaks, not HTML paragraph wrappers. Include useful headings or lists only when they improve comprehension. Vary paragraph rhythm, avoid keyword stuffing and generic AI filler. For HTML links, cite only supplied and verified URLs." . ( class_exists( 'YAMANDU_Readability' ) ? YAMANDU_Readability::editorial_guidance() . YAMANDU_Readability::guidance( $language_tag ) : '' );
             $full_prompt = $instruction . "\n\n" . implode( "\n", $context_lines ) . "\n\nUser prompt: " . $prompt;
 
             if ( $this->connector_text_available() ) {
@@ -1338,7 +1341,7 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
                     return new WP_Error( 'yamandu_ai_no_text', __( 'The AI provider returned no text output.', 'yamandu-native-ai-content-creator' ) );
                 }
 
-                return $this->polish_generated_post_text( $text, $language_tag, $options, $selection );
+                return $this->isolate_plain_quotations( $this->polish_generated_post_text( $text, $language_tag, $options, $selection ) );
             }
 
             $api_key = isset( $options['api_key'] ) ? trim( (string) $options['api_key'] ) : '';
@@ -1403,7 +1406,7 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
                     return new WP_Error( 'yamandu_gemini_no_text', __( 'Gemini returned no text output.', 'yamandu-native-ai-content-creator' ) );
                 }
 
-                $next_prompt = "Continue the same WordPress post text from the exact point where it stopped. Do not repeat prior text. Finish the draft completely. Return only the continuation, without prefaces, markdown fences, labels, or explanations. Write in {$language_tag}.\n\nOriginal user prompt: " . $prompt . "\n\nLast generated excerpt:\n" . $this->get_post_text_tail( $text_out, 2200 );
+                $next_prompt = "Continue the same WordPress post text from the exact point where it stopped. Do not repeat prior text. Finish the draft completely. Preserve the existing factual scope, source attribution, standalone <q> quotation paragraphs and uncertainty; preserve a blank line on either side of each quotation and never introduce one in the middle of prose; do not invent facts to finish the draft. Return only the continuation, without prefaces, markdown fences, labels, or explanations. Write in {$language_tag}.\n\nOriginal user prompt: " . $prompt . "\n\nLast generated excerpt:\n" . $this->get_post_text_tail( $text_out, 2200 );
             }
 
             $text_out = $this->normalize_post_text_output( $text_out );
@@ -1412,7 +1415,18 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
                 return new WP_Error( 'yamandu_gemini_no_text', __( 'Gemini returned no text output.', 'yamandu-native-ai-content-creator' ) );
             }
 
-            return $this->polish_generated_post_text( $text_out, $language_tag, $options, $selection, $model );
+            return $this->isolate_plain_quotations( $this->polish_generated_post_text( $text_out, $language_tag, $options, $selection, $model ) );
+        }
+
+        /** Keep bare quotations on separate lines in generated plain text. */
+        private function isolate_plain_quotations( $text ) {
+            $text = (string) $text;
+            // Handle unexpected full HTML without splitting its elements as plain text.
+            if ( preg_match( '~<(?!/?q\s*>)/?[a-z!][^>]*>~i', $text ) ) {
+                return is_callable( array( 'YAMANDU_Readability', 'isolate_html_quotations' ) ) ? YAMANDU_Readability::isolate_html_quotations( $text ) : $text;
+            }
+            $result = preg_replace( '~[ \t\r\n]*(<q>[^<>]*?</q>[.,;:!?…]*)[ \t\r\n]*~iu', "\n\n$1\n\n", $text );
+            return is_string( $result ) ? trim( preg_replace( '/\n{3,}/', "\n\n", $result ) ) : $text;
         }
 
         /** Optional, bounded readability repair for full articles only. */
@@ -1424,7 +1438,7 @@ if ( ! class_exists( 'YAMANDU_Generator' ) ) {
             if ( ! YAMANDU_Readability::should_revise( $analysis ) ) {
                 return $content;
             }
-            $prompt = "Revise ONLY the readability of this existing WordPress HTML article in {$language_tag}. Preserve every fact, figure, named person, qualification, date, exact quote, link and existing H2/H3 heading. Do not invent a new source or claim, omit context, shorten substantially or add generic filler. Preserve the WordPress HTML structure and approximate length. Improve only the measurable issues: "
+            $prompt = "Revise ONLY the readability of this existing WordPress HTML article in {$language_tag}. Preserve every fact, figure, named person, qualification, date, exact quote (including standalone <q> markup, punctuation and adjacent attribution), link and existing H2/H3 heading. Do not invent a new source or claim, omit context, shorten substantially or add generic filler. Preserve the WordPress HTML structure and approximate length. Improve only the measurable issues: "
                 . implode( ', ', $analysis['issues'] ) . ".\n"
                 . YAMANDU_Readability::guidance( $language_tag )
                 . "\nReturn ONLY revised WordPress HTML, without markdown.\nORIGINAL:\n" . $content;

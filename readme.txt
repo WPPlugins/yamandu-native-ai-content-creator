@@ -2,9 +2,9 @@
 Contributors: redepiabanha
 Tags: ai content, ai writer, image generator, alt text, openai
 Requires at least: 5.8
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.3.3
+Stable tag: 1.4.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -59,7 +59,7 @@ When WordPress AI Client and Connectors are available, Yamandu can use compatibl
 * OpenAI GPT Image models for image generation when available through Connectors.
 * Anthropic Claude models for text generation and image understanding when available through the WordPress Anthropic connector.
 
-When Connectors are not available or not configured, Yamandu can continue using the legacy direct Gemini API integration configured in `Settings -> Yamandu`.
+When Connectors are not available or not configured, Yamandu can continue using the legacy direct Gemini API integration configured in `Native AI -> Yamandu`.
 
 = Model preferences =
 
@@ -73,7 +73,7 @@ Yamandu lets administrators choose model preferences for the main generation tas
 
 The available options depend on the providers connected in WordPress. If a compatible model is not selected, Yamandu can use the automatic recommended option.
 
-Version 1.3.2 supports current documented and newly discovered connector models; an unverified catalog suggestion still requires provider access. It prioritizes current stable Gemini Flash models, GPT-6 Astra/Sol/Luna, GPT Image 2.5, and current Claude Fable/Opus/Sonnet/Haiku models. Deprecated Imagen 4 endpoints are no longer offered.
+Version 1.4.0 supports current documented and newly discovered connector models; an unverified catalog suggestion still requires provider access. The reference catalog includes Gemini 4 and Nano Banana 3, GPT-6.2 and GPT Image 2.6, and current Claude Fable/Opus/Sonnet/Haiku models. Deprecated Imagen 4 endpoints are no longer offered.
 
 = Built for control =
 
@@ -84,10 +84,10 @@ This matters for real editorial operations. AI can speed up drafting, image crea
 == Installation ==
 
 1. Install and activate Yamandu Native AI Content Creator.
-2. Open `Settings -> Yamandu`.
+2. Open `Native AI -> Yamandu`.
 3. Enable third-party requests only if the site administrator agrees to send selected content to the configured AI provider.
 4. If your site has WordPress AI Client and Connectors, configure a compatible provider in `Settings -> Connectors`.
-5. Return to `Settings -> Yamandu`, choose model preferences if available, and save changes.
+5. Return to `Native AI -> Yamandu`, choose model preferences if available, and save changes.
 6. If Connectors are not available, create a Gemini API key, enter it in the legacy API settings, save, validate the key, and choose the legacy Gemini model options.
 7. Use the post editor or Media Library actions to generate text, images, image titles, and alt text.
 
@@ -111,7 +111,7 @@ Services that may be used depending on configuration:
 * Anthropic Commercial Terms: https://www.anthropic.com/legal/commercial-terms
 * Anthropic Privacy Policy: https://www.anthropic.com/legal/privacy
 
-When Yamandu uses WordPress AI Client and Connectors, provider credentials are managed by WordPress and the corresponding connector/provider plugin. When Yamandu uses the legacy fallback, the Gemini API key is entered directly in `Settings -> Yamandu`.
+When Yamandu uses WordPress AI Client and Connectors, provider credentials are managed by WordPress and the corresponding connector/provider plugin. When Yamandu uses the legacy fallback, the Gemini API key is entered directly in `Native AI -> Yamandu`.
 
 == Frequently Asked Questions ==
 
@@ -168,6 +168,12 @@ No. Yamandu focuses on AI-assisted content creation, image generation, image tit
 By default, uninstall preserves plugin data. Administrators can enable data removal on uninstall in the settings page.
 
 == Changelog ==
+
+= 1.4.0 =
+* Updated WordPress 7.2 compatibility metadata and current AI model references.
+* Refined editorial guidance for factual accuracy, natural language and informative opening paragraphs.
+* Preserved existing draft, taxonomy, image and integration workflows.
+* Unified the Native AI administration menu and header; refined punctuation and isolated, accurately attributed semantic quotations in separate paragraphs.
 
 = 1.3.3 =
 

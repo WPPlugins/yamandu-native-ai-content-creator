@@ -194,15 +194,29 @@ if ( ! class_exists( 'YAMANDU_Utils' ) ) {
             $model = is_string( $model ) ? $model : '';
             $model = trim( $model );
             $model = preg_replace( '/[^a-zA-Z0-9._:-]/', '', $model );
-            // Migrate deprecated selections on read without resetting user settings.
-            // This is an exact alias; Flash-Lite remains a distinct model.
-            if ( $model === 'gemini-3.5-flash' ) {
-                return 'gemini-3.6-flash';
+            return self::normalize_model_alias( $model );
+        }
+
+        /** Normalize exact Google aliases that already redirect at the API. */
+        public static function normalize_model_alias( $model ) {
+            $aliases = array(
+                'gemini-3.5-flash' => 'gemini-3.6-flash',
+                'gemini-3.7-flash' => 'gemini-3.8-flash',
+                'gemini-2.5-pro'   => 'gemini-3.8-flash',
+                'gemini-2.5-flash' => 'gemini-3.5-flash-lite',
+            );
+            $parts = explode( ':', (string) $model, 2 );
+            $id = count( $parts ) === 2 ? $parts[1] : $parts[0];
+            if ( ! isset( $aliases[ $id ] ) ) {
+                return $model;
             }
-            if ( substr( $model, -strlen( ':gemini-3.5-flash' ) ) === ':gemini-3.5-flash' ) {
-                return substr( $model, 0, -strlen( 'gemini-3.5-flash' ) ) . 'gemini-3.6-flash';
-            }
-            return $model;
+            return count( $parts ) === 2 ? $parts[0] . ':' . $aliases[ $id ] : $aliases[ $id ];
+        }
+
+        /** Exclude redirected or announced-deprecated Google IDs from new selections. */
+        public static function is_legacy_google_model( $model ) {
+            $model = (string) $model;
+            return self::normalize_model_alias( $model ) !== $model || $model === 'gemini-4-argon';
         }
 
         public function normalize_whitespace( $text ) {

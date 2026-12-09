@@ -263,8 +263,12 @@ if ( ! class_exists( 'YAMANDU_Settings' ) ) {
             $opts = $this->options();
             $third_party_enabled = ! empty( $opts['enable_third_party_requests'] );
 
-            echo '<div class="wrap">';
-            echo '<h1>' . esc_html__( 'Yamandu', 'yamandu-native-ai-content-creator' ) . '</h1>';
+            echo '<div class="wrap yamandu-settings-wrap">';
+            echo '<header class="yamandu-settings-header"><div><h1>' . esc_html__( 'Yamandu', 'yamandu-native-ai-content-creator' ) . ' <span>' . esc_html__( 'Native AI Content Creator', 'yamandu-native-ai-content-creator' ) . '</span></h1>';
+            echo '<p>' . esc_html__( 'Create editorial content and images, improve media metadata and streamline publishing with AI inside WordPress.', 'yamandu-native-ai-content-creator' ) . '</p></div>';
+            echo '<span class="yamandu-settings-version">v' . esc_html( YAMANDU_VERSION ) . '</span></header>';
+
+            settings_errors();
 
             if ( ! $third_party_enabled ) {
                 echo '<div class="notice notice-warning"><p>';
@@ -393,6 +397,7 @@ if ( ! class_exists( 'YAMANDU_Settings' ) ) {
             if ( $selected !== '' && ! in_array( $selected, $available_values, true ) ) {
                 $ungrouped[] = array(
                     'value' => $selected,
+                    /* translators: %s: saved AI model identifier. */
                     'label' => sprintf( __( '%s (saved; not currently listed)', 'yamandu-native-ai-content-creator' ), $selected ),
                 );
                 echo '<p class="description">' . esc_html__( 'This saved selection is not advertised by the connected provider. It will not be replaced silently; reconnect the provider or choose another model if requests fail.', 'yamandu-native-ai-content-creator' ) . '</p>';
@@ -622,20 +627,21 @@ if ( ! class_exists( 'YAMANDU_Settings' ) ) {
 
         private function gemini_text_models_for_ui() {
             return array(
-                'gemini-3.8-flash'      => __( 'Gemini 3.8 Flash', 'yamandu-native-ai-content-creator' ),
-                'gemini-3.7-flash'      => __( 'Gemini 3.7 Flash', 'yamandu-native-ai-content-creator' ),
-                'gemini-3.6-flash'      => __( 'Gemini 3.6 Flash', 'yamandu-native-ai-content-creator' ),
+                'gemini-4-neon' => __( 'Gemini 4 Neon', 'yamandu-native-ai-content-creator' ),
+                'gemini-4-carbon' => __( 'Gemini 4 Carbon', 'yamandu-native-ai-content-creator' ),
+                'gemini-4-hydrogen' => __( 'Gemini 4 Hydrogen', 'yamandu-native-ai-content-creator' ),
+                'gemini-3.8-flash' => __( 'Gemini 3.8 Flash', 'yamandu-native-ai-content-creator' ),
+                'gemini-3.6-flash' => __( 'Gemini 3.6 Flash', 'yamandu-native-ai-content-creator' ),
                 'gemini-3.5-flash-lite' => __( 'Gemini 3.5 Flash-Lite', 'yamandu-native-ai-content-creator' ),
                 'gemini-3.1-flash-lite' => __( 'Gemini 3.1 Flash-Lite', 'yamandu-native-ai-content-creator' ),
-                'gemini-3.1-pro-preview'=> __( 'Gemini 3.1 Pro Preview', 'yamandu-native-ai-content-creator' ),
-                'gemini-3-flash-preview'=> __( 'Gemini 3 Flash Preview', 'yamandu-native-ai-content-creator' ),
-                'gemini-2.5-pro'        => __( 'Gemini 2.5 Pro', 'yamandu-native-ai-content-creator' ),
-                'gemini-2.5-flash'      => __( 'Gemini 2.5 Flash', 'yamandu-native-ai-content-creator' ),
+                'gemini-3.1-pro-preview' => __( 'Gemini 3.1 Pro Preview', 'yamandu-native-ai-content-creator' ),
+                'gemini-3-flash-preview' => __( 'Gemini 3 Flash Preview', 'yamandu-native-ai-content-creator' ),
             );
         }
 
         private function image_generation_models_for_ui() {
             return array(
+                'gemini-nano-banana-3'        => __( 'Nano Banana 3', 'yamandu-native-ai-content-creator' ),
                 'gemini-nano-banana-2.1'      => __( 'Gemini Nano Banana 2.1', 'yamandu-native-ai-content-creator' ),
                 'gemini-3.1-flash-image'      => __( 'Gemini 3.1 Flash Image (Nano Banana 2)', 'yamandu-native-ai-content-creator' ),
                 'gemini-3.1-flash-lite-image' => __( 'Gemini 3.1 Flash-Lite Image (Nano Banana 2 Lite)', 'yamandu-native-ai-content-creator' ),

@@ -151,3 +151,33 @@
 .yamandu-text-generator-sidebar {
   padding: 12px;
 }
+
+/* Shared Native AI admin header. Scoped to the Yamandu settings page. */
+.yamandu-settings-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 23px 0 20px;
+}
+.yamandu-settings-header h1 {
+  font-size: 27px;
+  font-weight: 750;
+  line-height: 1.2;
+  letter-spacing: -.6px;
+}
+.yamandu-settings-header h1 span { font-weight: 400; }
+.yamandu-settings-header p { color: #586879; font-size: 14px; }
+.yamandu-settings-version {
+  flex-shrink: 0;
+  font-weight: 600;
+  border: 1px solid #c9d4e0;
+  border-radius: 30px;
+  padding: 6px 11px;
+  color: #526479;
+  background: #fff;
+}
+@media (max-width: 782px) {
+  .yamandu-settings-header h1 { font-size: 21px; }
+  .yamandu-settings-header { gap: 10px; }
+}

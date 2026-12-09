@@ -2,7 +2,7 @@
 /*
 Plugin Name: Yamandu Native AI Content Creator
 Description: Generate images, title and alt text with AI to improve media metadata, SEO, and accessibility.
-Version: 1.3.3
+Version: 1.4.0
 Author: Rede Piabanha
 Author URI: https://piabanha.net/
 License: GPLv2 or later
@@ -37,11 +37,11 @@ if ( ! function_exists( 'yamandu_freemius' ) ) {
                 'menu'                => array(
                     'slug'           => 'yamandu-settings',
                     'override_exact' => true,
-                    'first-path'     => 'options-general.php?page=yamandu-settings',
+                    'first-path'     => 'admin.php?page=yamandu-settings',
                     'contact'        => false,
                     'support'        => false,
                     'parent'         => array(
-                        'slug' => 'options-general.php',
+                        'slug' => 'native-ai',
                     ),
                 ),
             ) );
@@ -54,7 +54,7 @@ if ( ! function_exists( 'yamandu_freemius' ) ) {
     do_action( 'yamandu_freemius_loaded' );
 
     function yamandu_freemius_settings_url() {
-        return admin_url( 'options-general.php?page=yamandu-settings' );
+        return admin_url( 'admin.php?page=yamandu-settings' );
     }
 
     function yamandu_after_uninstall() {
@@ -87,7 +87,7 @@ if ( ! function_exists( 'yamandu_freemius' ) ) {
 }
 
 if ( ! defined( 'YAMANDU_VERSION' ) ) {
-    define( 'YAMANDU_VERSION', '1.3.3' );
+    define( 'YAMANDU_VERSION', '1.4.0' );
 }
 
 if ( ! defined( 'YAMANDU_FILE' ) ) {

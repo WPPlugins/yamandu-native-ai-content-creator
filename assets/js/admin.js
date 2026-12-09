@@ -703,9 +703,13 @@
 
 
 
-  function normalizeGeneratedText(value) {
+  function normalizeGeneratedText(value, isolateForEscapedEditor) {
     if (value === null || value === undefined) return "";
-    return String(value).replace(/\r\n/g, "\n").replace(/\r/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+    var text = String(value).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+    if (isolateForEscapedEditor || !/<(?!\/?q\s*>)[\/a-z!][^>]*>/i.test(text)) {
+      text = text.replace(/[ \t\n]*(<q>[^<>]*?<\/q>[.,;:!?…]*)[ \t\n]*/gi, "\n\n$1\n\n");
+    }
+    return text.replace(/\n{3,}/g, "\n\n").trim();
   }
 
   function htmlEscape(value) {
@@ -716,11 +720,25 @@
       .replace(/"/g, "&quot;");
   }
 
+  function escapeParagraphWithQuotes(value) {
+    var text = String(value || "");
+    var pattern = /<q>([^<>]*?)<\/q>/gi;
+    var result = "";
+    var offset = 0;
+    var match;
+    while ((match = pattern.exec(text)) !== null) {
+      result += htmlEscape(text.slice(offset, match.index));
+      result += "<q>" + htmlEscape(match[1]) + "</q>";
+      offset = pattern.lastIndex;
+    }
+    return result + htmlEscape(text.slice(offset));
+  }
+
   function textToParagraphHtml(value) {
-    var text = normalizeGeneratedText(value);
+    var text = normalizeGeneratedText(value, true);
     if (!text) return "";
-    return text.split(/\n{2,}/).map(function (paragraph) {
-      return "<p>" + htmlEscape(paragraph).replace(/\n/g, "<br />") + "</p>";
+    return text.split(/\n{2,}(?![^<>]*<\/q>)/i).map(function (paragraph) {
+      return "<p>" + escapeParagraphWithQuotes(paragraph).replace(/\n/g, "<br />") + "</p>";
     }).join("");
   }
 
@@ -814,6 +832,13 @@
       end = start;
     }
 
+    // Text-mode selections may begin or end in an existing prose line.
+    if (/^<q>/i.test(insert.trim()) && start > 0 && !/\n\s*\n$/.test(current.slice(0, start) + insert.match(/^\s*/)[0])) {
+      insert = "\n\n" + insert;
+    }
+    if (/<\/q>[.,;:!?…]*$/i.test(insert.trim()) && end < current.length && !/^[ \t]*\n[ \t]*\n/.test(insert.match(/\s*$/)[0] + current.slice(end))) {
+      insert += "\n\n";
+    }
     $ta.val(current.slice(0, start) + insert + current.slice(end)).trigger("input").trigger("change");
     if (typeof el.focus === "function") el.focus();
     if (typeof el.setSelectionRange === "function") {
@@ -829,8 +854,8 @@
       var blockEditor = wp.data.select("core/block-editor");
       var dispatch = wp.data.dispatch("core/block-editor");
       var selectedId = blockEditor.getSelectedBlockClientId();
-      var blocks = normalizeGeneratedText(text).split(/\n{2,}/).filter(Boolean).map(function (paragraph) {
-        return wp.blocks.createBlock("core/paragraph", { content: htmlEscape(paragraph).replace(/\n/g, "<br />") });
+      var blocks = normalizeGeneratedText(text, true).split(/\n{2,}(?![^<>]*<\/q>)/i).filter(Boolean).map(function (paragraph) {
+        return wp.blocks.createBlock("core/paragraph", { content: escapeParagraphWithQuotes(paragraph).replace(/\n/g, "<br />") });
       });
       if (!blocks.length) return false;
       if (replaceSelection && selectedId) {

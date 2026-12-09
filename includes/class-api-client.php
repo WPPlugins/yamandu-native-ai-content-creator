@@ -68,7 +68,7 @@ if ( ! class_exists( 'YAMANDU_API_Client' ) ) {
             if ( is_object( $this->utils ) && method_exists( $this->utils, 'sanitize_model' ) ) {
                 $model = $this->utils->sanitize_model( $model );
             }
-            return $model === 'gemini-3.5-flash' ? 'gemini-3.6-flash' : $model;
+            return class_exists( 'YAMANDU_Utils' ) ? YAMANDU_Utils::normalize_model_alias( $model ) : ( $model === 'gemini-3.5-flash' ? 'gemini-3.6-flash' : $model );
         }
 
         private function request_json( $method, $url, $body = null, $headers = array(), $timeout = 60 ) {
@@ -300,6 +300,8 @@ if ( ! class_exists( 'YAMANDU_API_Client' ) ) {
                 $model = $this->get_gemini_model();
             }
 
+            $model = YAMANDU_Utils::normalize_model_alias( $model );
+
             $payload = array();
 
             if ( is_array( $context_or_payload ) ) {
@@ -476,6 +478,7 @@ if ( ! class_exists( 'YAMANDU_API_Client' ) ) {
             }
 
             $allowed = array(
+                'gemini-nano-banana-3',
                 'gemini-nano-banana-2.1',
                 'gemini-3.1-flash-image',
                 'gemini-3.1-flash-lite-image',
@@ -710,26 +713,26 @@ if ( ! class_exists( 'YAMANDU_API_Client' ) ) {
 
         private function allowed_gemini_text_models() {
             return array(
+                'gemini-4-neon',
+                'gemini-4-carbon',
+                'gemini-4-hydrogen',
                 'gemini-3.8-flash',
-                'gemini-3.7-flash',
                 'gemini-3.6-flash',
                 'gemini-3.5-flash-lite',
                 'gemini-3.1-flash-lite',
                 'gemini-3.1-pro-preview',
                 'gemini-3-flash-preview',
-                'gemini-2.5-pro',
-                'gemini-2.5-flash',
             );
         }
 
         public function get_available_gemini_models( $force_refresh = false, $api_key = '' ) {
             $api_key   = is_string( $api_key ) ? trim( $api_key ) : '';
             $hash      = $api_key !== '' ? substr( hash( 'sha256', $api_key ), 0, 12 ) : 'no_key';
-            $cache_key = 'yamandu_gemini_models_132_' . $hash;
+            $cache_key = 'yamandu_gemini_models_140_' . $hash;
             $cached    = get_transient( $cache_key );
 
             if ( ! $force_refresh && is_array( $cached ) && ! empty( $cached ) ) {
-                return array_values( array_diff( $cached, array( 'gemini-3.5-flash' ) ) );
+                return array_values( array_filter( $cached, static function ( $id ) { return ! YAMANDU_Utils::is_legacy_google_model( $id ); } ) );
             }
 
             $res = $this->gemini_api_request(
@@ -785,7 +788,7 @@ if ( ! class_exists( 'YAMANDU_API_Client' ) ) {
                         if ( strpos( $name, 'gemini-' ) !== 0 || preg_match( '/(?:image|banana|audio|live|tts|transcrib|embed|video)/i', $name ) ) {
                             continue;
                         }
-                        if ( $name !== 'gemini-3.5-flash' ) {
+                        if ( ! YAMANDU_Utils::is_legacy_google_model( $name ) && ! preg_match( '/(?:computer-use|deep-research|robotics|omni)/i', $name ) ) {
                             $models[] = $name;
                         }
                     }

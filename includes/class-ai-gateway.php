@@ -283,7 +283,11 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
                 // Reasoning tokens can exhaust a small JSON budget with no
                 // visible output; give short structured responses room to fit.
                 $retry_args = $attempt_args;
-                $retry_args['max_tokens'] = min( 16384, max( 4096, absint( $args['max_tokens'] ?? 0 ) ) );
+                if ( isset( $args['allow_json_retry'] ) && ! $args['allow_json_retry'] ) {
+                    return $result;
+                }
+                $retry_args['max_tokens'] = min( 32768, max( 8192, absint( $args['max_tokens'] ?? 0 ) * 2 ) );
+                $retry_args['allow_json_retry'] = false;
                 $result = $this->connector_generate_json_once( $prompt, $schema, $retry_args );
                 if ( ! $this->is_missing_google_content_error( $result ) ) {
                     return $result;
@@ -298,7 +302,7 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
 
         /** Only retry missing output structures; do not bypass safety or quota controls. */
         private function is_missing_google_content_error( $error ) {
-            if ( ! is_wp_error( $error ) ) {
+            if ( ! is_wp_error( $error ) || $this->json_recovery_attempted( $error ) ) {
                 return false;
             }
             if ( $this->is_connector_timeout_error( $error )
@@ -312,46 +316,94 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
         }
 
         private function connector_generate_json_once( $prompt, $schema, $args = array() ) {
+            $args['structured_json'] = true;
             $manual_error = $this->manual_model_preference_error( $args, 'text' );
             if ( is_wp_error( $manual_error ) ) {
                 return $manual_error;
             }
 
-            $builder = $this->build_ai_prompt( $prompt, $args );
-            if ( is_wp_error( $builder ) ) {
-                return $builder;
-            }
-
             try {
+                $builder = $this->build_ai_prompt( $prompt, $args );
+                if ( is_wp_error( $builder ) ) {
+                    return $builder;
+                }
                 $builder = $builder->as_json_response( $this->normalize_json_schema( $schema ) );
                 $output  = $this->generate_connector_text_checked( $builder, $args );
             } catch ( Throwable $e ) {
                 $output = new WP_Error( 'yamandu_connector_json_error', $e->getMessage() );
             }
 
-            if ( ! is_wp_error( $output ) ) {
-                $decoded = $this->decode_json_from_ai_output( $output );
-                if ( ! is_wp_error( $decoded ) ) {
-                    return $decoded;
-                }
-                $output = $decoded;
-            }
-
             $task = isset( $args['task'] ) ? sanitize_key( (string) $args['task'] ) : '';
-            if ( $task !== 'image_metadata' ) {
-                return is_wp_error( $output ) ? $output : new WP_Error( 'yamandu_invalid_json_response', __( 'The AI provider did not return valid JSON.', 'yamandu-native-ai-content-creator' ) );
+            if ( ! is_wp_error( $output ) ) {
+                $output = $this->decode_json_from_ai_output( $output, $task === 'image_metadata' ? array() : $schema );
+                if ( ! is_wp_error( $output ) ) {
+                    return $output;
+                }
             }
 
-            $plain_prompt = rtrim( (string) $prompt ) . "\n\nReturn a single valid JSON object only. Do not use markdown, code fences, labels, explanations or extra text.";
-            $plain_args = is_array( $args ) ? $args : array();
+            // A completed request may return malformed JSON despite the schema.
+            // Try once without native structured-output mode, with the same
+            // explicit model and a textual schema. Do not retry transport,
+            // authentication, payment, safety or model-verification failures.
+            if ( ! $this->is_recoverable_json_error( $output ) && ! $this->is_structured_mode_error( $output ) ) {
+                return $output;
+            }
+            if ( isset( $args['allow_json_retry'] ) && ! $args['allow_json_retry'] ) {
+                return $output;
+            }
+            $plain_prompt = rtrim( (string) $prompt ) . "\n\nReturn one complete valid JSON object matching this schema: " . wp_json_encode( $this->normalize_json_schema( $schema ) )
+                . "\nJSON transport rules take precedence over article layout: put all HTML inside the JSON string values; escape double quotes, backslashes and line breaks as JSON requires. Use standalone HTML paragraphs for quotations, not raw line breaks in JSON strings. No markdown fences, commentary or trailing commas. Keep all required fields and finish the entire object. Shorten nonessential prose if needed.";
+            $plain_args = $args;
             unset( $plain_args['response_schema'] );
-
-            $plain_text = $this->connector_generate_text( $plain_prompt, $plain_args );
-            if ( is_wp_error( $plain_text ) ) {
-                return $plain_text;
+            $plain_args['max_tokens'] = max( 4096, absint( $args['max_tokens'] ?? 0 ) );
+            if ( $task !== 'image_metadata' ) {
+                $plain_args['max_tokens'] = min( 32768, max( 8192, $plain_args['max_tokens'] * 2 ) );
             }
+            if ( $task === 'image_metadata' ) {
+                $plain_text = $this->connector_generate_text( $plain_prompt, $plain_args );
+            } else {
+                // Use a fresh builder; a structured response setting may persist
+                // on the original builder. One request only, without nested retries.
+                $plain_builder = $this->build_ai_prompt( $plain_prompt, $plain_args );
+                if ( is_wp_error( $plain_builder ) ) {
+                    return $plain_builder;
+                }
+                try {
+                    $plain_text = $this->generate_connector_text_checked( $plain_builder, $plain_args );
+                } catch ( Throwable $e ) {
+                    $plain_text = new WP_Error( 'yamandu_connector_json_error', $e->getMessage() );
+                }
+            }
+            $decoded = is_wp_error( $plain_text ) ? $plain_text : $this->decode_json_from_ai_output( $plain_text, $task === 'image_metadata' ? array() : $schema );
+            if ( is_wp_error( $decoded ) ) {
+                $data = $decoded->get_error_data();
+                $data = is_array( $data ) ? $data : array( 'original_data' => $data );
+                $data['yamandu_json_recovery_attempted'] = true;
+                $decoded->add_data( $data );
+            }
+            return $decoded;
+        }
 
-            return $this->decode_json_from_ai_output( $plain_text );
+        private function json_recovery_attempted( $error ) {
+            $data = is_wp_error( $error ) ? $error->get_error_data() : null;
+            return is_array( $data ) && ! empty( $data['yamandu_json_recovery_attempted'] );
+        }
+
+        private function is_recoverable_json_error( $error ) {
+            return is_wp_error( $error ) && in_array( $error->get_error_code(), array( 'yamandu_invalid_json_response', 'yamandu_invalid_json_schema' ), true );
+        }
+
+        private function is_structured_mode_error( $error ) {
+            if ( ! is_wp_error( $error ) || $this->is_connector_timeout_error( $error ) || $this->is_connector_authentication_error( $error ) ) {
+                return false;
+            }
+            $status = $this->error_status_code( $error );
+            if ( $status !== 0 && $status !== 400 && $status !== 422 ) {
+                return false;
+            }
+            $message = strtolower( (string) $error->get_error_message() );
+            return (bool) preg_match( '/response.?schema|response.?format|response.?mime.?type|structured output|json schema|as_json_response|asjsonresponse|valid json|json decode/', $message )
+                && ! preg_match( '/safety|blocked|quota|billing|payment|credit|permission|authentication|rate limit/', $message );
         }
 
         private function text_generation_attempt_args( $args, $task = '' ) {
@@ -394,6 +446,9 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
                 return false;
             }
 
+            if ( $this->json_recovery_attempted( $error ) ) {
+                return false;
+            }
             $code = (string) $error->get_error_code();
             if ( in_array( $code, array( 'yamandu_empty_text_response', 'yamandu_invalid_json_response' ), true ) ) {
                 return true;
@@ -410,35 +465,110 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
             return strpos( $message, 'no text output' ) !== false || strpos( $message, 'valid json' ) !== false || strpos( $message, 'unsupported' ) !== false || strpos( $message, 'not support' ) !== false;
         }
 
-        private function decode_json_from_ai_output( $output ) {
-            if ( is_array( $output ) ) {
-                if ( $this->is_associative_array( $output ) ) {
-                    return $output;
+        /** Decode a completed structured response without changing article text. */
+        public function decode_json_from_ai_output( $output, $schema = array() ) {
+            if ( is_wp_error( $output ) ) {
+                return $output;
+            }
+            $schema_error = false;
+            if ( is_array( $output ) || $output instanceof stdClass ) {
+                $candidate = $this->validate_json_object( (array) $output, $schema );
+                if ( $candidate !== null && ( ! empty( $schema ) || ! $this->is_response_envelope( (array) $output ) ) ) {
+                    return $candidate;
                 }
-                if ( isset( $output[0] ) && is_array( $output[0] ) ) {
-                    return $output[0];
-                }
+                $schema_error = true;
             }
 
-            $text = trim( $this->extract_text_from_ai_output( $output ) );
-            if ( $text === '' ) {
+            $text = trim( $this->extract_text_from_ai_output( $output instanceof stdClass ? (array) $output : $output ) );
+            if ( substr( $text, 0, 3 ) === "\xEF\xBB\xBF" ) {
+                $text = ltrim( substr( $text, 3 ) );
+            }
+            if ( $text === '' && ! $schema_error ) {
                 return new WP_Error( 'yamandu_empty_text_response', __( 'The AI provider returned no text output.', 'yamandu-native-ai-content-creator' ) );
             }
 
-            $decoded = json_decode( $text, true );
-            if ( is_array( $decoded ) ) {
-                return $decoded;
+            // Decode untouched JSON first. Repair literal control bytes in
+            // strings and trailing structural commas only; never rewrite text.
+            foreach ( array_unique( array( $text, $this->extract_first_json_object( $text ) ) ) as $json ) {
+                if ( $json === '' ) {
+                    continue;
+                }
+                $decoded = json_decode( $json, true );
+                if ( in_array( json_last_error(), array( JSON_ERROR_CTRL_CHAR, JSON_ERROR_SYNTAX, JSON_ERROR_STATE_MISMATCH ), true ) ) {
+                    $decoded = json_decode( $this->repair_json_serialization( $json ), true );
+                }
+                if ( json_last_error() !== JSON_ERROR_NONE || ! is_array( $decoded ) ) {
+                    continue;
+                }
+                $candidate = $this->validate_json_object( $decoded, $schema );
+                if ( $candidate !== null ) {
+                    return $candidate;
+                }
+                $schema_error = true;
             }
 
-            $json = $this->extract_first_json_object( $text );
-            if ( $json !== '' ) {
-                $decoded = json_decode( $json, true );
-                if ( is_array( $decoded ) ) {
-                    return $decoded;
+            if ( $schema_error ) {
+                return new WP_Error( 'yamandu_invalid_json_schema', __( 'The AI provider returned JSON without the required response fields.', 'yamandu-native-ai-content-creator' ) );
+            }
+            return new WP_Error( 'yamandu_invalid_json_response', __( 'The AI provider did not return valid JSON.', 'yamandu-native-ai-content-creator' ) );
+        }
+
+        private function is_response_envelope( $output ) {
+            return isset( $output['candidates'] ) || isset( $output['choices'] ) || isset( $output['output'] ) || isset( $output['output_text'] ) || isset( $output['message'] ) || isset( $output['result'] ) || ( count( $output ) === 1 && ( isset( $output['text'] ) || isset( $output['content'] ) ) );
+        }
+
+        private function validate_json_object( $data, $schema ) {
+            if ( count( $data ) === 1 && isset( $data[0] ) && is_array( $data[0] ) ) {
+                $data = $data[0];
+            }
+            if ( empty( $data ) || ! $this->is_associative_array( $data ) ) {
+                return null;
+            }
+            foreach ( (array) ( $schema['required'] ?? array() ) as $key ) {
+                if ( ! array_key_exists( $key, $data ) ) {
+                    return null;
+                }
+                $type = strtolower( (string) ( $schema['properties'][ $key ]['type'] ?? '' ) );
+                if ( ( $type === 'string' && ! is_string( $data[ $key ] ) ) || ( $type === 'array' && ! is_array( $data[ $key ] ) ) || ( $type === 'integer' && ! is_int( $data[ $key ] ) ) ) {
+                    return null;
+                }
+                if ( $key === 'content' && is_string( $data[ $key ] ) && trim( $data[ $key ] ) === '' ) {
+                    return null;
                 }
             }
+            return $data;
+        }
 
-            return new WP_Error( 'yamandu_invalid_json_response', __( 'The AI provider did not return valid JSON.', 'yamandu-native-ai-content-creator' ) );
+        private function repair_json_serialization( $json ) {
+            $result = '';
+            $in_string = false;
+            $escaped = false;
+            $length = strlen( $json );
+            for ( $i = 0; $i < $length; $i++ ) {
+                $char = $json[ $i ];
+                if ( $in_string && ! $escaped && ord( $char ) < 32 ) {
+                    $result .= sprintf( '\u%04x', ord( $char ) );
+                    continue;
+                }
+                if ( ! $in_string && $char === ',' ) {
+                    $next = $i + 1;
+                    while ( $next < $length && strpos( " \t\r\n", $json[ $next ] ) !== false ) {
+                        $next++;
+                    }
+                    if ( $next < $length && ( $json[ $next ] === '}' || $json[ $next ] === ']' ) ) {
+                        continue;
+                    }
+                }
+                $result .= $char;
+                if ( $escaped ) {
+                    $escaped = false;
+                } elseif ( $in_string && $char === '\\' ) {
+                    $escaped = true;
+                } elseif ( $char === '"' ) {
+                    $in_string = ! $in_string;
+                }
+            }
+            return $result;
         }
 
         private function extract_text_from_ai_output( $output ) {
@@ -461,15 +591,35 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
                         if ( is_object( $message ) && method_exists( $message, 'getParts' ) ) {
                             $text = '';
                             foreach ( $message->getParts() as $part ) {
-                                if ( is_object( $part ) && method_exists( $part, 'isText' ) && $part->isText() && method_exists( $part, 'getText' ) ) {
-                                    $text .= (string) $part->getText();
+                                if ( ! is_object( $part ) || ! method_exists( $part, 'getText' ) ) {
+                                    continue;
+                                }
+                                if ( method_exists( $part, 'getChannel' ) ) {
+                                    $channel = $part->getChannel();
+                                    if ( is_object( $channel ) && is_callable( array( $channel, 'isContent' ) ) && ! $channel->isContent() ) {
+                                        continue;
+                                    }
+                                }
+                                $part_text = $part->getText();
+                                if ( is_string( $part_text ) ) {
+                                    $text .= $part_text;
                                 }
                             }
-                            if ( $text !== '' ) {
-                                return $text;
-                            }
+                            return $text;
                         }
-                    } catch ( Throwable $e ) {}
+                    } catch ( Throwable $e ) {
+                        // Older result objects can expose a different text accessor.
+                    }
+                }
+                if ( method_exists( $output, 'toText' ) ) {
+                    try {
+                        $text = $output->toText();
+                        if ( is_string( $text ) && trim( $text ) !== '' ) {
+                            return $text;
+                        }
+                    } catch ( Throwable $e ) {
+                        // Other result types may require a different accessor.
+                    }
                 }
                 foreach ( array( 'getText', 'get_text', 'getOutputText', 'get_output_text', 'getContent', 'get_content', 'getMessage', 'get_message' ) as $method ) {
                     if ( method_exists( $output, $method ) ) {
@@ -513,32 +663,32 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
             }
 
             if ( is_array( $output ) ) {
-                $text = '';
-                foreach ( array( 'text', 'output_text', 'content', 'message', 'result' ) as $key ) {
-                    if ( isset( $output[ $key ] ) ) {
-                        $text .= $this->extract_text_from_ai_output( $output[ $key ] );
+                if ( ! $this->is_associative_array( $output ) ) {
+                    $text = '';
+                    foreach ( $output as $part ) {
+                        $text .= $this->extract_text_from_ai_output( $part );
                     }
+                    return $text;
                 }
-
-                if ( isset( $output['candidates'][0]['content']['parts'] ) && is_array( $output['candidates'][0]['content']['parts'] ) ) {
-                    foreach ( $output['candidates'][0]['content']['parts'] as $part ) {
-                        if ( is_array( $part ) && isset( $part['text'] ) ) {
-                            $text .= (string) $part['text'];
+                if ( ! empty( $output['thought'] ) || ( isset( $output['channel'] ) && $output['channel'] !== 'content' ) || in_array( $output['type'] ?? '', array( 'thinking', 'reasoning', 'redacted_thinking' ), true ) ) {
+                    return '';
+                }
+                if ( isset( $output['candidates'][0] ) ) {
+                    $candidate = $output['candidates'][0];
+                    return $this->extract_text_from_ai_output( $candidate['message'] ?? $candidate['content'] ?? array() );
+                }
+                if ( isset( $output['choices'][0]['message'] ) ) {
+                    return $this->extract_text_from_ai_output( $output['choices'][0]['message'] );
+                }
+                foreach ( array( 'output_text', 'text', 'parts', 'content', 'message', 'result', 'output' ) as $key ) {
+                    if ( isset( $output[ $key ] ) ) {
+                        $text = $this->extract_text_from_ai_output( $output[ $key ] );
+                        if ( trim( $text ) !== '' ) {
+                            return $text;
                         }
                     }
                 }
-
-                if ( isset( $output['choices'][0]['message']['content'] ) ) {
-                    $text .= $this->extract_text_from_ai_output( $output['choices'][0]['message']['content'] );
-                }
-
-                if ( isset( $output['output'] ) && is_array( $output['output'] ) ) {
-                    foreach ( $output['output'] as $item ) {
-                        $text .= $this->extract_text_from_ai_output( $item );
-                    }
-                }
-
-                return $text;
+                return '';
             }
 
             return '';
@@ -714,7 +864,7 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
             }
 
             $message = (string) $error->get_error_message();
-            if ( preg_match( '/\b(400|401|403|404|429|500|502|503|504)\b/', $message, $m ) ) {
+            if ( preg_match( '/\b(400|401|402|403|404|422|429|500|502|503|504)\b/', $message, $m ) ) {
                 return absint( $m[1] );
             }
 
@@ -754,7 +904,7 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
 
         private function generate_connector_text_checked( $builder, $args ) {
             $selected = $this->get_model_preference_value_from_args( $args, 'text' );
-            if ( $selected !== '' && method_exists( $builder, 'generate_text_result' ) ) {
+            if ( ( $selected !== '' || ! empty( $args['structured_json'] ) ) && is_callable( array( $builder, 'generate_text_result' ) ) ) {
                 $result = $this->run_connector_request( $builder, 'generate_text_result', $args );
                 if ( is_wp_error( $result ) ) {
                     return $result;
@@ -763,20 +913,6 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
                 if ( is_wp_error( $verified ) ) {
                     return $verified;
                 }
-                if ( is_object( $result ) && method_exists( $result, 'toMessage' ) ) {
-                    $message = $result->toMessage();
-                    if ( is_object( $message ) && method_exists( $message, 'getParts' ) ) {
-                        $text = '';
-                        foreach ( $message->getParts() as $part ) {
-                            if ( is_object( $part ) && method_exists( $part, 'isText' ) && $part->isText() && method_exists( $part, 'getText' ) ) {
-                                $text .= (string) $part->getText();
-                            }
-                        }
-                        if ( $text !== '' ) {
-                            return $text;
-                        }
-                    }
-                }
                 return $result;
             }
             return $this->run_connector_request( $builder, 'generate_text', $args );
@@ -784,7 +920,7 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
 
         private function generate_connector_image_checked( $builder, $args ) {
             $selected = $this->get_model_preference_value_from_args( $args, 'image' );
-            if ( $selected !== '' && method_exists( $builder, 'generate_image_result' ) ) {
+            if ( $selected !== '' && is_callable( array( $builder, 'generate_image_result' ) ) ) {
                 $result = $this->run_connector_request( $builder, 'generate_image_result', $args );
                 if ( is_wp_error( $result ) ) {
                     return $result;
@@ -793,12 +929,29 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
                 if ( is_wp_error( $verified ) ) {
                     return $verified;
                 }
+                if ( is_object( $result ) && method_exists( $result, 'toImageFile' ) ) {
+                    try {
+                        return $result->toImageFile();
+                    } catch ( Throwable $e ) {
+                        // Some providers include multiple file parts. Inspect the content parts below.
+                    }
+                }
                 if ( is_object( $result ) && method_exists( $result, 'toMessage' ) ) {
                     $message = $result->toMessage();
                     if ( is_object( $message ) && method_exists( $message, 'getParts' ) ) {
                         foreach ( $message->getParts() as $part ) {
-                            if ( is_object( $part ) && method_exists( $part, 'isFile' ) && $part->isFile() && method_exists( $part, 'getFile' ) ) {
-                                return $part->getFile();
+                            if ( ! is_object( $part ) || ! method_exists( $part, 'getFile' ) ) {
+                                continue;
+                            }
+                            if ( method_exists( $part, 'getChannel' ) ) {
+                                $channel = $part->getChannel();
+                                if ( is_object( $channel ) && is_callable( array( $channel, 'isContent' ) ) && ! $channel->isContent() ) {
+                                    continue;
+                                }
+                            }
+                            $file = $part->getFile();
+                            if ( is_object( $file ) && ( ! method_exists( $file, 'isImage' ) || $file->isImage() ) ) {
+                                return $file;
                             }
                         }
                     }
@@ -913,7 +1066,9 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
          */
         private function run_connector_request( $builder, $method, $args ) {
             $timeout = $this->connector_request_timeout( $args );
-            $filter = static function ( $http_args, $url ) use ( $timeout ) {
+            $is_text_request = ( $args['capability'] ?? 'text' ) !== 'image';
+            $api_client = $this->api_client;
+            $filter = static function ( $http_args, $url ) use ( $timeout, $is_text_request, $api_client ) {
                 $parts = function_exists( 'wp_parse_url' ) ? wp_parse_url( $url ) : parse_url( $url );
                 if ( ! is_array( $parts ) || ! isset( $parts['host'], $parts['path'] ) ) {
                     return $http_args;
@@ -930,6 +1085,18 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
                     return $http_args;
                 }
                 $http_args['timeout'] = max( $timeout, isset( $http_args['timeout'] ) ? (float) $http_args['timeout'] : 0 );
+                if ( $is_gemini && $is_text_request && preg_match( '~/(?:gemini-4-neon|gemini-4-hydrogen):generateContent$~i', rawurldecode( $path ) ) && is_object( $api_client ) && method_exists( $api_client, 'normalize_gemini_payload' ) && isset( $http_args['body'] ) && is_string( $http_args['body'] ) ) {
+                    $payload = json_decode( $http_args['body'], true );
+                    if ( is_array( $payload ) ) {
+                        $normalized = $api_client->normalize_gemini_payload( $path, $payload );
+                        if ( $normalized !== $payload ) {
+                            $encoded = wp_json_encode( $normalized, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+                            if ( is_string( $encoded ) ) {
+                                $http_args['body'] = $encoded;
+                            }
+                        }
+                    }
+                }
                 return $http_args;
             };
             $has_hooks = function_exists( 'add_filter' ) && function_exists( 'remove_filter' );
@@ -1619,7 +1786,7 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
             }
             // Do not duplicate an expensive request when its result may simply
             // be delayed, nor use a second paid provider to evade rate limits.
-            if ( $this->is_connector_timeout_error( $connector_error )
+            if ( $this->json_recovery_attempted( $connector_error ) || ( ( $args['task'] ?? '' ) !== 'image_metadata' && $this->is_recoverable_json_error( $connector_error ) ) || $this->is_connector_timeout_error( $connector_error )
                 || in_array( $this->error_status_code( $connector_error ), array( 429, 500, 502, 503, 504 ), true ) ) {
                 return null;
             }
@@ -1665,6 +1832,11 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
                 'maxOutputTokens' => array_key_exists( 'max_tokens', $args ) ? absint( $args['max_tokens'] ) : 8192,
             );
 
+            if ( ! empty( $args['response_schema'] ) && is_array( $args['response_schema'] ) ) {
+                $generation_config['responseMimeType'] = 'application/json';
+                $generation_config['responseSchema'] = $args['response_schema'];
+            }
+
             $res = $this->api_client->call_gemini_api(
                 array(
                     'contents' => array(
@@ -1692,7 +1864,7 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
             $text = '';
             if ( isset( $res['candidates'][0]['content']['parts'] ) && is_array( $res['candidates'][0]['content']['parts'] ) ) {
                 foreach ( $res['candidates'][0]['content']['parts'] as $part ) {
-                    if ( is_array( $part ) && isset( $part['text'] ) ) {
+                    if ( is_array( $part ) && empty( $part['thought'] ) && isset( $part['text'] ) ) {
                         $text .= (string) $part['text'];
                     }
                 }
@@ -1710,17 +1882,12 @@ if ( ! class_exists( 'YAMANDU_AI_Gateway' ) ) {
             $args['temperature'] = isset( $args['temperature'] ) ? (float) $args['temperature'] : 0.2;
             $args['max_tokens']  = isset( $args['max_tokens'] ) ? absint( $args['max_tokens'] ) : 2048;
 
+            $args['response_schema'] = $schema;
             $text = $this->legacy_generate_text( $prompt, $args );
             if ( is_wp_error( $text ) ) {
                 return $text;
             }
-
-            $decoded = json_decode( trim( (string) $text ), true );
-            if ( ! is_array( $decoded ) ) {
-                return new WP_Error( 'yamandu_invalid_json_response', __( 'The AI provider did not return valid JSON.', 'yamandu-native-ai-content-creator' ) );
-            }
-
-            return $decoded;
+            return $this->decode_json_from_ai_output( $text, ( $args['task'] ?? '' ) === 'image_metadata' ? array() : $schema );
         }
 
         private function legacy_generate_image( $prompt, $args = array() ) {

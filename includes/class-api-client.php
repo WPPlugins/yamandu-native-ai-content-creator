@@ -231,6 +231,13 @@ if ( ! class_exists( 'YAMANDU_API_Client' ) ) {
                 }
                 $config['thinkingConfig'] = $thinking;
             }
+            // Gemini 4 Neon/Hydrogen default to high thinking. Reserve room for
+            // the visible response in editorial workloads, not image generation.
+            if ( in_array( $model, array( 'gemini-4-neon', 'gemini-4-hydrogen' ), true )
+                && ( empty( $config['responseModalities'] ) || array( 'TEXT' ) === array_map( 'strtoupper', (array) $config['responseModalities'] ) )
+                && empty( $config['thinkingConfig']['thinkingLevel'] ) ) {
+                $config['thinkingConfig'] = array_merge( (array) ( $config['thinkingConfig'] ?? array() ), array( 'thinkingLevel' => 'low' ) );
+            }
             $payload['generationConfig'] = $config;
             return $payload;
         }

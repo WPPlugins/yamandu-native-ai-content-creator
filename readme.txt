@@ -4,7 +4,7 @@ Tags: ai content, ai writer, image generator, alt text, openai
 Requires at least: 5.8
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.4.0
+Stable tag: 1.4.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -169,11 +169,17 @@ By default, uninstall preserves plugin data. Administrators can enable data remo
 
 == Changelog ==
 
+= 1.4.1 =
+* Refine shared readability guidance and detect incomplete editorial placeholders without forcing transition quotas.
+* Correct WordPress AI Client message-part extraction and bounded Gemini structured output recovery.
+* Fix draft generation when AI connectors return malformed JSON and retry recoverable format errors once while respecting explicit model preferences.
+* Preserve HTML quotations and punctuation during JSON decoding and reject incomplete structured drafts.
+
 = 1.4.0 =
 * Updated WordPress 7.2 compatibility metadata and current AI model references.
 * Refined editorial guidance for factual accuracy, natural language and informative opening paragraphs.
 * Preserved existing draft, taxonomy, image and integration workflows.
-* Unified the Native AI administration menu and header; refined punctuation and isolated, accurately attributed semantic quotations in separate paragraphs.
+* Unified the Native AI administration menu and header and refined punctuation and isolated, accurately attributed semantic quotations in separate paragraphs.
 
 = 1.3.3 =
 
